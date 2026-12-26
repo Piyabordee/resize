@@ -27,9 +27,9 @@ pass, supports right-click from Explorer, and checks GitHub Releases for updates
 | Compression core | `borncompress-core` crate | Bitrate, trim, command builder, runner, duration/progress parser, update helpers |
 | Video processing | FFmpeg (single external `ffmpeg.exe`) | Probe duration, render trim frames, H.264/AAC encode |
 | Packaging | Cargo + `native/package.ps1` | Stages lean self-contained `dist\` (no ffprobe, no unused WebView2) |
-| Installer | WiX 3.11 MSI (`installer/`) | Per-user, no admin/UAC, Start Menu shortcut, video-only HKCU menu key |
+| Installer | WiX 3.11 MSI (`installer/`) | Per-machine (UAC), `C:\Program Files\BornCompress`, Start Menu + Desktop shortcuts, registers sparse context-menu MSIX |
 | Auto-update | GitHub Releases + `latest.json` | Launch check, SHA-256 verified MSI, `msiexec /passive` |
-| Shell extension | C++ COM DLL + MSIX | Native Windows 11 modern context menu |
+| Shell extension | C++ COM DLL + sparse MSIX | Native Windows 11 modern context menu, installed by the MSI |
 | License | MIT | Open, permissive |
 
 ## Entry Points
@@ -44,7 +44,7 @@ pass, supports right-click from Explorer, and checks GitHub Releases for updates
 - Rust workspace in `native/`: `core` (library), `gui` (`BornCompress.exe`), `cli` (`BornCompress-cli.exe`), `bench` (`encode-bench.exe`)
 - English-only UI; copy is trimmed to avoid botsplaining (see [[DESIGN]])
 - Windows target (WinUI 3 + self-contained Windows App Runtime beside the exe)
-- Fix version `1.4.1` in `native/Cargo.toml`; tag `v1.4.1` triggers `.github/workflows/release.yml`
+- Fix version `1.4.2` in `native/Cargo.toml`; tag `v1.4.2` triggers `.github/workflows/release.yml`
 - FFmpeg is the only bundled media binary; `ffprobe` was removed
 - Output is H.264 video + AAC audio in MP4
 
@@ -79,7 +79,7 @@ Read with:
 
 - Author: Piyabordee
 - AI-Assisted Development: 100% developed with AI assistance (Author designed logic, AI implemented code)
-- First Release: v1.0.0 (current: v1.4.1, BornCompress rebrand + native trim + auto-update + MSI)
+- First Release: v1.0.0 (current: v1.4.2, BornCompress rebrand + native trim + auto-update + MSI)
 
 ---
 

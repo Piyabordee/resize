@@ -104,12 +104,18 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 - [ ] Update: with `BORNCOMPRESS_UPDATE_FEED` pointing to a mock release, banner shows
       `Version X is available`; `Install update` downloads, verifies SHA-256, launches msiexec and
       closes; a bad checksum shows the update error InfoBar.
-- [ ] MSI: `msiexec /i installer\out\BornCompress-Setup.msi /qn` (no UAC) installs under
-      `%LOCALAPPDATA%\BornCompress`, Start Menu + Desktop shortcuts, uninstall entry and HKCU menu key exist, installed app works;
-      `msiexec /x … /qn` removes folder, both shortcuts and registry keys.
+- [ ] MSI: run elevated (`msiexec /i installer\out\BornCompress-Setup.msi /passive` and accept UAC)
+      installs 46 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
+      shortcuts, uninstall entry, `HKLM\Software\BornCompress\InstallDir`, signer cert in
+      `LocalMachine\TrustedPeople`, sparse shell package `1.4.2.0` registered; Windows 11 main
+      right-click menu shows **Compress to ~9MB** and opens Trim. Uninstall removes folder,
+      shortcuts, package, cert and registry keys.
 - [ ] MSI with UI: install, open from the last page, repair, uninstall while the app runs, and cancel
-      during copying (nothing may remain in `%LOCALAPPDATA%\BornCompress`).
-- [ ] MSIX shell extension builds and the modern menu launches the installed `BornCompress.exe`.
+      during copying (nothing may remain in `C:\Program Files\BornCompress`).
+- [ ] Auto-update on a per-machine install shows the UAC prompt, installs the new MSI, and keeps
+      desktop shortcut + context menu working.
+- [ ] Sparse shell package builds and signs; registration + unregistration leave no package or
+      certificate behind.
 
 ## CI
 

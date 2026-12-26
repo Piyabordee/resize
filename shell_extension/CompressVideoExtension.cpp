@@ -77,24 +77,34 @@ static std::wstring TryAppDir(std::wstring dir) {
     return GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES ? exe : L"";
 }
 
-static std::wstring FindAppExe() {
-    // The MSI stores its per-user install directory here (HKCU, no admin needed).
-    HKEY hKey;
-    WCHAR path[MAX_PATH] = {};
-    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"SOFTWARE\\BornCompress", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+// Returns the install directory remembered by the MSI (current- or all-users).
+static std::wstring FindRegisteredInstallDir() {
+    const HKEY roots[] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    for (HKEY root : roots) {
+        HKEY hKey;
+        WCHAR path[MAX_PATH] = {};
         DWORD size = sizeof(path);
-        bool found = RegQueryValueExW(hKey, L"InstallDir", NULL, NULL, (LPBYTE)path, &size) == ERROR_SUCCESS && path[0];
-        RegCloseKey(hKey);
-        if (found) {
-            std::wstring exe = TryAppDir(path);
-            if (!exe.empty())
-                return exe;
+        if (RegOpenKeyExW(root, L"SOFTWARE\\BornCompress", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+            bool found = RegQueryValueExW(hKey, L"InstallDir", NULL, NULL, (LPBYTE)path, &size) == ERROR_SUCCESS && path[0];
+            RegCloseKey(hKey);
+            if (found) {
+                std::wstring exe = TryAppDir(path);
+                if (!exe.empty())
+                    return exe;
+            }
         }
     }
+    return L"";
+}
+
+static std::wstring FindAppExe() {
+    std::wstring exe = FindRegisteredInstallDir();
+    if (!exe.empty())
+        return exe;
 
     WCHAR local[MAX_PATH] = {};
     if (GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) {
-        std::wstring exe = TryAppDir(std::wstring(local) + L"\\BornCompress");
+        exe = TryAppDir(std::wstring(local) + L"\\BornCompress");
         if (!exe.empty())
             return exe;
     }

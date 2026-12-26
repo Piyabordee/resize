@@ -52,7 +52,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 
 **Triggered by:** `BornCompress-cli.exe <path> [--fast] [--yes]`.
 
-1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.4.1`.
+1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.4.2`.
 2. Find FFmpeg; missing → `FFmpeg not found`, exit 1.
 3. Default output `{stem}_compressed_9mb.mp4` next to the input.
 4. Full-length file ≤ 9.5 MiB and copy/remux succeeds → `OK (copied, no re-encode): …`, exit 0.
@@ -69,22 +69,23 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 
 ## Mode 3: Right-Click Context Menu
 
-**Modern Windows 11 menu (MSIX shell extension):**
-1. `shell_extension/build_msix.ps1` builds the C++ `IExplorerCommand` DLL and a signed MSIX sparse package.
+**Modern Windows 11 menu (sparse MSIX package, installed by the MSI):**
+1. `shell_extension/build_msix.ps1` compiles the C++ `IExplorerCommand` DLL and packs/signs a sparse MSIX (manifest + logos only, ~19 KB).
 2. `AppxManifest.xml` lists only video extensions (no `*`); `GetState()` hides the command unless every selected item is a video.
-3. On click, `FindAppExe()` reads `HKCU\Software\BornCompress\InstallDir` (written by the MSI), falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
+3. On click, `FindAppExe()` reads `HKCU`/`HKLM\Software\BornCompress\InstallDir`, falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
 
-**Legacy menu (per-user MSI):**
-- `installer/BornCompress.wxs` writes `HKCU\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB`
-  with command `"[INSTALLDIR]BornCompress.exe" "%1"` and removes the old `*`/`CompressVideo` keys on install.
+**Installer registration:**
+- The MSI (per-machine, UAC) installs app + `CompressVideoExtension.dll` + `shell\` to `C:\Program Files\BornCompress`.
+- `TrustShell` trusts `BornCompressShell.cer` in `LocalMachine\TrustedPeople`; `RegisterShell` registers the sparse package for the user with `Add-AppxPackage -ExternalLocation` and removes the old HKCU registry menu fallback.
+- Uninstall runs `UnregisterShell` (`Remove-AppxPackage`) and `UntrustShell` (`certutil -delstore`). No registry-only HKCU verb is written anymore.
 
-**Key files:** `shell_extension/CompressVideoExtension.cpp`, `shell_extension/AppxManifest.xml`, `installer/BornCompress.wxs`
+**Key files:** `shell_extension/CompressVideoExtension.cpp`, `shell_extension/AppxManifest.xml`, `installer/BornCompress.wxs`, `installer/shell/*.ps1`
 
 ## Auto-update (launch only)
 
 - Triggered once in `CompressApp::create`; never polled periodically and not run by the CLI.
 - Request: `GET https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
-  with `User-Agent: BornCompress/1.4.1`, then the release asset `latest.json`.
+  with `User-Agent: BornCompress/1.4.2`, then the release asset `latest.json`.
 - If the manifest `version` is newer than `CARGO_PKG_VERSION`: banner `Version X.Y.Z is available`
   with `Install update` and `Later`.
 - `Install update` downloads `msi_url` via WinHTTP to `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`,
@@ -130,8 +131,9 @@ Check the repo has a non-draft, non-prerelease GitHub Release newer than the app
 
 ### Context menu not appearing
 
-See [[docs/integrations/shell-extension]]. Common causes: MSIX not installed/trusted, Explorer
-needs a restart, or the old HKLM key from the legacy installer needs admin removal.
+See [[docs/integrations/shell-extension]]. Common causes: the package or certificate is missing
+(reinstall the MSI), an old legacy `HKLM` key from the Inno Setup build is still present, or
+Explorer needs a restart after a manual registration.
 
 ---
 

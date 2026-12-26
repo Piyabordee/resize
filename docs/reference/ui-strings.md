@@ -8,7 +8,7 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.4.1
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.4.2
 - Output files use `{name}_compressed_9mb.mp4`
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior

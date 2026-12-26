@@ -1,6 +1,6 @@
 # Build and Release
 
-> Build the Rust app, stage a lean `dist\`, build the per-user MSI, publish a release, and package the MSIX context menu.
+> Build the Rust app, stage a lean `dist\`, build the per-machine MSI with its context menu package, and publish a release.
 
 ---
 
@@ -9,11 +9,10 @@
 | Tool | Purpose |
 | --- | --- |
 | Rust 1.95+ (`x86_64-pc-windows-msvc`) | Builds `BornCompress.exe`, `BornCompress-cli.exe`, tests, bench |
-| Visual Studio Build Tools (MSVC linker) | Link Rust binaries |
-| Windows SDK (`rc.exe`) | Embeds `borncompress.ico` + version resource into `BornCompress.exe` |
+| Visual Studio Build Tools (MSVC cl.exe + linker, located via `vswhere`) | Link Rust binaries and compile `CompressVideoExtension.dll` |
+| Windows SDK (`rc.exe`, `MakeAppx.exe`, `SignTool.exe`) | Embed the app icon/version; pack and sign the sparse context-menu package |
 | `ffmpeg.exe` in repo root | Copied to `dist\` and bundled in the MSI (no ffprobe) |
-| PowerShell 5.1+ | `native\package.ps1`, `installer\build-msi.ps1` (`Invoke-WebRequest` + `Expand-Archive`) |
-| Windows SDK (`MakeAppx.exe`, `SignTool.exe`) + VS C++ tools | Only for the MSIX shell-extension package |
+| PowerShell 5.1+ | `native\package.ps1`, `installer\build-msi.ps1`, `shell_extension\build_msix.ps1` |
 | Inno Setup | **No longer used** (replaced by MSI) |
 
 Pinned preview crates: `windows-reactor`, `windows-pickers`, `windows-sys` all `=0.101.0`. Upgrade
@@ -36,7 +35,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 ```
 
 - Runs `cargo build --release --workspace` unless `-SkipBuild`.
-- Recreates `dist\` with:
+- Recreates `dist\` with 39 files:
   - `BornCompress.exe`, `BornCompress-cli.exe`
   - self-contained Windows App Runtime files staged by `windows-reactor-setup`, pruned to keep only
     `en-us` locale files and `Microsoft.UI.Xaml` assets; `Microsoft.Web.WebView2.Core.dll` dropped
@@ -44,7 +43,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
   - `ffmpeg.exe` only (no `ffprobe.exe`)
 - Excludes `*.pdb`, `*.d`, `*.rlib`, `fake-ffmpeg.exe`, `encode-bench.exe` and other `.exe` files.
 - Current output: **39 files, ~152 MB** (FFmpeg ~94 MiB of it; runtime + apps ~58 MB).
-- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.4.1.0`, read from
+- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.4.2.0`, read from
   `CARGO_PKG_VERSION`) via `rc.exe`; warns and skips if `rc.exe` is absent.
 
 ## 3. Build the MSI (`installer\build-msi.ps1`)
@@ -53,32 +52,52 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 .\installer\build-msi.ps1
 ```
 
-- Reads the version from `native\Cargo.toml` (`1.4.1`) or takes `-Version`.
+- Reads the version from `native\Cargo.toml` (`1.4.2`) or takes `-Version`.
 - Calls `native\package.ps1` if `dist\BornCompress.exe` is missing (`-SkipPackage` to forbid).
 - Downloads WiX Toolset 3.11 binaries to `installer\.tools\wix311` on first use (pinned SHA-256
   `2C1888D5D1DBA377FC7FA14444CF556963747FF9A0A289A3599CF09DA03B9E2E`).
-- Generates `installer\out\Files.wxs` (deterministic directory/file IDs, one component per file)
-  and compiles `installer\BornCompress.wxs`.
-- Output: `installer\out\BornCompress-Setup.msi` (**~45.6 MB**, embedded CAB, mszip).
-- Per-user MSI (`InstallScope=perUser`, `Platform=x64`):
-  - installs to `%LOCALAPPDATA%\BornCompress` (no admin/UAC prompt)
-  - Start Menu shortcut `BornCompress` and Desktop shortcut `BornCompress`
-  - standard per-user uninstall entry in *Settings > Apps > Installed apps* (also `Repair` /
-    `Uninstall` in the installer maintenance page)
-  - `HKCU\Software\BornCompress\InstallDir` (used by the shell extension and uninstall)
-  - video-only legacy menu key `HKCU\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB`
+- Calls `shell_extension\build_msix.ps1 -Version`:
+  - compiles `CompressVideoExtension.dll` (`build_cpp.bat` locates MSVC via `vswhere`, static `/MT`)
+  - creates/reuses a self-signed `CN=DiscordVideoCompressor` certificate (`.pfx`/`.cer` are gitignored)
+  - stages only `AppxManifest.xml` + logos and packs a ~19 KB sparse package (`MakeAppx /nv`)
+  - signs it with `SignTool` (`/fd SHA256`)
+- Stages `installer\out\shell`: `CompressVideoExtension.dll` (goes to the app root),
+  `BornCompressShell.msix`, `BornCompressShell.cer`, `register-shell.ps1`,
+  `unregister-shell.ps1`, `trust-shell.ps1`, `untrust-shell.ps1`.
+- Generates `installer\out\Files.wxs` (deterministic IDs, one component per file plus the root
+  shell DLL and the `shell\` folder) and compiles `installer\BornCompress.wxs` + `Ui.wxs`.
+- Output: `installer\out\BornCompress-Setup.msi` (**~45.4 MB**, embedded CAB, mszip; **46 files**
+  installed).
+- Per-machine MSI (`InstallScope=perMachine`, `Platform=x64`; Windows shows UAC):
+  - installs to `C:\Program Files\BornCompress`
+  - All Users Start Menu shortcut and Public Desktop shortcut `BornCompress`
+  - standard uninstall entry in *Settings > Apps > Installed apps* (also `Repair` / `Uninstall` in
+    the installer maintenance page)
+  - `HKLM\Software\BornCompress\InstallDir`; `FindAppExe()` also checks HKCU and falls back to
+    `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`
+  - custom actions after files/registry are in place:
+    - `TrustShell` (deferred, no impersonation/SYSTEM): `certutil -f -addstore TrustedPeople` for
+      `BornCompressShell.cer` in the machine TrustedPeople store
+    - `RegisterShell` (deferred, impersonated user): removes an old package, runs
+      `Add-AppxPackage -Path <msix> -ExternalLocation "C:\Program Files\BornCompress"`, and removes
+      the old HKCU menu-key fallback
+    - uninstall runs `UnregisterShell` (`Remove-AppxPackage`) then `UntrustShell`
+      (`certutil -delstore TrustedPeople <thumbprint>`)
   - `RemoveFolder` entries for the install dir and every subfolder so uninstall leaves nothing
-  - remove old `*` menu keys on install
+  - removes old HKCU `*` menu keys on install
   - installer UI: own dialogs in `installer\Ui.wxs` over `installer\assets\hero.bmp`; rerun
     `installer\make-art.ps1` if the logo changes
   - `AllowSameVersionUpgrades`: a rebuilt MSI with the same version replaces the installed copy
   - `MSIFASTINSTALL=3`: no restore point, so a fresh install takes about 2 s instead of 10 s
-- Light suppresses `ICE38`, `ICE91`, `ICE61` (standard for a per-user package installed outside
-  `Program Files`). `ICE64` is deliberately NOT suppressed — directories are listed in
+- Light suppresses `ICE38`, `ICE91`, `ICE61`; `ICE64` is NOT suppressed - directories are listed in
   `RemoveFolder`.
-- Verified: `msiexec /i … /qn` installs 39 files with no elevation; installed app runs; `msiexec /x … /qn`
-  removes the folder, both shortcuts and registry keys. `msiexec /a` extracts exactly the staged file list
-  (no ffprobe, no extra executables, only `en-us` locale).
+- Verified (elevated `msiexec /i ... /passive`, UAC accepted):
+  - installs 46 files to `C:\Program Files\BornCompress`, creates Public Desktop + All Users Start
+    Menu shortcuts, trusts the package cert in `LocalMachine\TrustedPeople`, registers sparse
+    package `1.4.2.0`, and the Windows 11 right-click menu shows **Compress to ~9MB**
+  - upgrading over a pre-1.4.2 install removes its old package/cert and old desktop/start shortcuts
+  - uninstall removes app folder, shortcuts, package, certificate and registry keys
+  - `msiexec /a` extracts the staged file list (no ffprobe, no extra executables, only `en-us` locale)
 - MSI size is dominated by `ffmpeg.exe`; `ffprobe.exe` (another ~98 MB) and 85 unused locale folders
   were removed from the payload.
 
@@ -88,59 +107,71 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 
 1. Verify the tag `vX.Y.Z` matches `[workspace.package].version` in `native/Cargo.toml`.
 2. Download FFmpeg release-essentials and copy `ffmpeg.exe` to the repo root.
-3. `cargo test --workspace` → `native\package.ps1` → `installer\build-msi.ps1 -SkipPackage`.
+3. `cargo test --workspace` -> `native\package.ps1` -> `installer\build-msi.ps1 -SkipPackage`.
+   The workflow runner has MSVC and the Windows SDK, so the C++ shell DLL and sparse package are
+   built/signed with a fresh self-signed cert each run.
 4. Generate `installer\out\latest.json`:
    ```json
-   {"version":"1.4.1","tag":"v1.4.1","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.4.1/BornCompress-Setup.msi","sha256":"…","size":47800000}
+   {"version":"1.4.2","tag":"v1.4.2","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.4.2/BornCompress-Setup.msi","sha256":"…","size":47800000}
    ```
 5. Create the GitHub Release if missing (`gh release create`, generated notes) and upload
    `BornCompress-Setup.msi` + `latest.json` (`gh release upload --clobber`).
 
 The app checks `https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
 on launch, reads the `latest.json` asset (falls back to tag + any `.msi` asset), compares versions,
-downloads and SHA-256-verifies the MSI, runs `msiexec /i … /passive /norestart`, and closes.
+downloads and SHA-256-verifies the MSI, runs `msiexec /i . /passive /norestart`, and closes. Because
+the MSI is per-machine, Windows shows the administrator permission prompt for the update.
 
 Release steps for maintainers:
 
 ```powershell
-# 1. bump version in native/Cargo.toml (and AppxManifest.xml for MSIX)
-git commit -am "chore: release v1.4.1"
-git tag v1.4.1
+# 1. bump version in native/Cargo.toml and shell_extension/AppxManifest.xml
+git commit -am "chore: release v1.4.2"
+git tag v1.4.2
 git push origin main --tags
 ```
 
-## 5. Windows 11 modern context menu (MSIX, optional)
+## 5. Windows 11 modern context menu (MSIX)
 
 ```powershell
+# elevated PowerShell: trusts the cert in LocalMachine\TrustedPeople for manual testing
 powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install -RestartExplorer
 ```
 
-- Compiles `shell_extension\CompressVideoExtension.dll` (FindAppExe reads
-  `HKCU\Software\BornCompress\InstallDir` → `BornCompress.exe`, falls back to
-  `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`).
-- Stages `AppxManifest.xml`, the DLL, package logos, and every `dist\` file except
-  `ffmpeg.exe`/`ffprobe.exe`/`BornCompress-cli.exe`.
-- Generates `mapping.txt` for all staged files, packs with MakeAppx, signs with the local
-  self-signed certificate, optionally installs for the current user.
-- `AppxManifest.xml` version is `1.4.1.0`; bump it for every MSIX install. Built artifacts
+- `shell_extension\AppxManifest.xml` is a **sparse package** manifest:
+  `uap10:AllowExternalContent=true`, `uap10:RuntimeBehavior=win32App`,
+  `uap10:TrustLevel=mediumIL`, capabilities `runFullTrust` + `unvirtualizedResources`.
+  It lists only video extensions (no `*`); `GetState()` hides the command unless every selected
+  item is a video.
+- `MakeAppx /nv` packs only `AppxManifest.xml` + `Assets\Square150x150Logo.png` +
+  `Assets\Square44x44Logo.png` (~19 KB); `BornCompress.exe` and `CompressVideoExtension.dll` come
+  from the external install folder (`C:\Program Files\BornCompress`).
+- `FindAppExe()` reads `HKCU`/`HKLM\Software\BornCompress\InstallDir`, then falls back to
+  `%LOCALAPPDATA%\BornCompress\BornCompress.exe` and `C:\Program Files\BornCompress\BornCompress.exe`.
+  On click it runs `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
+- `AppxManifest.xml` version is `1.4.2.0`; bump it with each release. Built artifacts
   (`staging/`, `.msix`, `mapping.txt`, certs) are gitignored.
-- `register.reg`/`unregister.reg` were removed (MSI + MSIX cover both menu paths).
+- The installed helpers under `shell\` are `register-shell.ps1`, `unregister-shell.ps1`,
+  `trust-shell.ps1`, `untrust-shell.ps1`; the MSI schedules them as deferred custom actions.
+  `register.reg`/`unregister.reg` no longer exist.
 
 ## Release Checklist
 
 - [ ] `cargo test --workspace --manifest-path native\Cargo.toml` passes
 - [ ] `cargo clippy --workspace --all-targets --manifest-path native\Cargo.toml` is clean
 - [ ] `.\native\package.ps1` succeeds (expect 39 files, ~152 MB)
-- [ ] `.\installer\build-msi.ps1` succeeds (~45.6 MB) and silent install/uninstall is clean; click through install, maintenance and uninstall
+- [ ] `.\installer\build-msi.ps1` succeeds (~45.4 MB, 46 files installed); elevated install/uninstall is clean; click through install, maintenance and uninstall
 - [ ] Smoke test `dist\BornCompress.exe` (empty, pick/drop, trim + apply + compress, cancel, close mid-encode, long warning, error details, light/dark, update banner with local feed)
 - [ ] Smoke test `dist\BornCompress-cli.exe` (copy path, encode, `--fast`, `--yes`, `--version`, error codes)
 - [ ] `cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bin encode-bench` if encoding changed
-- [ ] MSIX version bumped, signed, installed on a clean profile (if shipping the modern menu)
+- [ ] MSIX version bumped with the app; elevated install trusts the cert, registers the sparse package, and the Windows 11 right-click menu shows **Compress to ~9MB**
 - [ ] README/DESIGN screenshots refreshed if the UI changed
 - [ ] Tag `vX.Y.Z` equal to `Cargo.toml` version; release workflow publishes MSI + latest.json
 
 ## Versioning
 
+`1.4.2` - MSI builds and registers the sparse shell package per user, so Windows 11's main context
+menu works after install; Desktop shortcut retained.
 `1.4.1` - MSI adds a Desktop shortcut and keeps the per-user uninstall entry.
 `1.4.0` - BornCompress rebrand, native trim screen, launch-only auto-update, per-user MSI, single
 FFmpeg binary. Keep the workspace version in `native/Cargo.toml` as the single source of truth;

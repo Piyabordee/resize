@@ -2,15 +2,16 @@
 <Package
     xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
     xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+    xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
     xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
     xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
     xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-    IgnorableNamespaces="uap com desktop4 rescap">
+    IgnorableNamespaces="uap uap10 com desktop4 rescap">
 
     <Identity
         Name="DiscordVideoCompressor.ShellExtension"
         Publisher="CN=DiscordVideoCompressor"
-        Version="1.4.1.0"
+        Version="1.4.2.0"
         ProcessorArchitecture="x64" />
 
     <Properties>
@@ -18,6 +19,7 @@
         <PublisherDisplayName>BornCompress</PublisherDisplayName>
         <Description>BornCompress: compress videos to ~9MB for Discord</Description>
         <Logo>Assets\Square44x44Logo.png</Logo>
+        <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
     </Properties>
 
     <Resources>
@@ -30,10 +32,11 @@
 
     <Capabilities>
         <rescap:Capability Name="runFullTrust" />
+        <rescap:Capability Name="unvirtualizedResources" />
     </Capabilities>
 
     <Applications>
-        <Application Id="CompressVideo" Executable="BornCompress.exe" EntryPoint="Windows.FullTrustApplication">
+        <Application Id="CompressVideo" Executable="BornCompress.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
             <uap:VisualElements
                 AppListEntry="none"
                 DisplayName="BornCompress"

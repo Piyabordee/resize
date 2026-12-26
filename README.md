@@ -17,18 +17,21 @@ A native Windows app built with Rust and WinUI 3.
 ## Install
 
 Download [`BornCompress-Setup.msi`](https://github.com/borncode-app/discord-video-compressor/releases/latest/download/BornCompress-Setup.msi)
-and open it. It installs for your account only, needs no administrator rights, and includes FFmpeg.
+and open it. It installs to `C:\Program Files\BornCompress` (Windows asks for administrator permission
+once), includes FFmpeg, and adds the right-click command.
 
 | 1. Install | 2. Wait a moment | 3. Open |
 | :---: | :---: | :---: |
 | ![Install page](docs/demo/installer-welcome.png) | ![Installing](docs/demo/installer-progress.png) | ![Ready](docs/demo/installer-done.png) |
 
-You get a Start menu shortcut, a desktop shortcut and the app. Without the [shell extension](#windows-11-menu-extension), **Compress to ~9MB** is under *Show more options*; with it, the command is in the first right-click menu.
+You get a Start menu shortcut, a desktop shortcut, the app, and **Compress to ~9MB** in the
+Windows 11 right-click menu for video files.
 
 ### Repair or uninstall
 
 Open the same installer again, or uninstall from *Settings > Apps > Installed apps*. Uninstalling
-removes the app, the Start menu and desktop shortcuts, and the right-click command.
+removes the app, the Start menu and desktop shortcuts, the right-click command, and its signing
+certificate.
 
 | Repair or uninstall | App still open | Uninstalled |
 | :---: | :---: | :---: |
@@ -92,9 +95,6 @@ without re-encoding.
 
 <img src="docs/demo/context-menu-video.png" width="300" alt="Compress to ~9MB in the Windows 11 right-click menu">
 
-The installer puts it under *Show more options* on Windows 11. To get it in the first menu, as shown
-here, install the [shell extension](#windows-11-menu-extension).
-
 ### Messages you may see
 
 | Longer than 5 minutes | Too long to fit | Unreadable file |
@@ -111,7 +111,8 @@ The app checks GitHub for a new version when it opens, and only then.
 | :---: | :---: |
 | ![Update available](docs/demo/app-update.png) | ![Downloading an update](docs/demo/app-update-download.png) |
 
-The download is checked against its published SHA-256 before it runs.
+The download is checked against its published SHA-256 before it runs. Installing an update asks for
+administrator permission once.
 
 ### Light theme
 
@@ -123,12 +124,13 @@ The app follows the Windows theme.
 
 ## Command line
 
-`BornCompress-cli.exe` is installed in `%LOCALAPPDATA%\BornCompress`. It has no trim option.
+`BornCompress-cli.exe` is installed in `C:\Program Files\BornCompress`. It has no trim option.
 
 ```powershell
-BornCompress-cli.exe "C:\Videos\clip.mkv"
-BornCompress-cli.exe --fast "C:\Videos\clip.mkv"   # 720p, 30 fps
-BornCompress-cli.exe --yes "C:\Videos\long.mp4"    # don't ask about videos over 5 minutes
+$cli = "C:\Program Files\BornCompress\BornCompress-cli.exe"
+& $cli "C:\Videos\clip.mkv"
+& $cli --fast "C:\Videos\clip.mkv"   # 720p, 30 fps
+& $cli --yes "C:\Videos\long.mp4"    # don't ask about videos over 5 minutes
 ```
 
 Exit codes: `0` success, `1` cancelled or FFmpeg missing, `2` failed.
@@ -159,20 +161,18 @@ cargo test --workspace --manifest-path native\Cargo.toml
 .\installer\build-msi.ps1    # installer\out\BornCompress-Setup.msi
 ```
 
-The installer script downloads WiX Toolset 3.11 the first time it runs.
-
-### Windows 11 menu extension
-
-Run as administrator after building `dist\`:
+The installer script downloads WiX Toolset 3.11 the first time it runs, and builds the C++ context
+menu extension plus its small signed MSIX package. To rebuild and register the context menu
+manually against an installed copy, run from an elevated PowerShell:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install -RestartExplorer
+powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 ```
 
 ### Release
 
 1. Set the version in `native/Cargo.toml`.
-2. Push a matching tag, such as `v1.4.1`.
+2. Push a matching tag, such as `v1.4.2`.
 
 The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
 the `latest.json` file that the app's update check reads.

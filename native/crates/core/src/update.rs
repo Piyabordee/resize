@@ -213,7 +213,7 @@ fn download_to_file(
     Ok(())
 }
 
-/// Launches the downloaded MSI (per-user install, no elevation prompt).
+/// Launches the downloaded MSI (per-machine install; Windows shows the elevation prompt).
 pub fn install_update(msi_path: &Path) -> Result<(), String> {
     let mut command = Command::new("msiexec.exe");
     command

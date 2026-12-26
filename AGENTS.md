@@ -13,7 +13,7 @@
 | Name | BornCompress |
 | Type | Desktop utility (Windows 10/11, WinUI 3) |
 | Stack | Rust 1.95+, windows-reactor 0.101 (WinUI 3), windows-pickers, windows-sys (Shell + WinHTTP), FFmpeg, WiX 3.11 MSI, C++ shell extension |
-| Version | 1.4.1 |
+| Version | 1.4.2 |
 | License | MIT |
 
 ---
@@ -66,7 +66,7 @@ discord-video-compressor/
 │   │   └── ui-strings.md        # English UI string reference
 │   └── demo/                    # README screenshots
 ├── native/
-│   ├── Cargo.toml               # Workspace (version 1.4.1): core, gui, cli, bench
+│   ├── Cargo.toml               # Workspace (version 1.4.2): core, gui, cli, bench
 │   ├── package.ps1              # cargo build + stage lean dist/
 │   └── crates/
 │       ├── core/                # Compression logic, FFmpeg runner, trim, update, WinHTTP
@@ -74,10 +74,11 @@ discord-video-compressor/
 │       ├── cli/                 # Console CLI -> BornCompress-cli.exe
 │       └── bench/               # encode-bench developer tool
 ├── installer/
-│   ├── BornCompress.wxs         # Per-user WiX MSI source
+│   ├── BornCompress.wxs         # Per-machine WiX MSI source
 │   ├── build-msi.ps1            # Downloads WiX 3.11, generates file fragment, builds MSI
 │   ├── Ui.wxs                   # Installer pages
 │   ├── make-art.ps1             # Renders assets/hero.bmp from the logo
+│   ├── shell/                   # MSI helper scripts: trust cert + register sparse MSIX
 │   └── assets/                  # hero.bmp
 ├── shell_extension/             # Windows COM shell extension (C++) + MSIX script
 ├── assets/brand/                # borncompress logo, icon, banner (replaces old brand)
@@ -111,7 +112,7 @@ cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bi
 3. **Core owns the rules** - bitrate, trim args, command building, copy threshold, long-video threshold, progress/duration parsing, frame extraction, update logic and cleanup live in `crates/core`; GUI and CLI call them.
 4. **Target output ~8.2 MB** - safety margin under Discord's 10 MB Free Tier limit; see [[docs/reference/constants]].
 5. **windows-reactor is pinned** - `=0.101.0` is a preview API with no MediaPlayerElement; trim plays video through `MediaPlayer` frame-server mode into a `SwapChainPanel` (`gui/src/player.rs`), with FFmpeg stills as fallback. Keep UI code thin; blocking work stays on worker threads and returns through `ComponentCompletion`; UI updates only on the UI thread.
-6. **Version + release stay in sync** - `native/Cargo.toml` is the single version source (`1.4.1`); tags are `vX.Y.Z` and must match it; the release workflow uploads `BornCompress-Setup.msi` + `latest.json` for the in-app updater.
+6. **Version + release stay in sync** - `native/Cargo.toml` is the single version source (`1.4.2`); tags are `vX.Y.Z` and must match it; the release workflow uploads `BornCompress-Setup.msi` + `latest.json` for the in-app updater.
 
 ---
 
@@ -176,7 +177,7 @@ When creating or significantly modifying a feature:
 - **Videos over 5 minutes ask first** - based on the selected trim duration; GUI `ContentDialog`, CLI console prompt / `--yes`
 - **Trim is GUI-only** - CLI has no trim flags yet; trim adds `-ss`/`-t` to the same FFmpeg encode
 - **Closing the window or cancelling must stop FFmpeg and delete the partial output** - verified via worker join on drop and cleanup tests
-- **Auto-update runs on launch only** - GitHub `releases/latest` → `latest.json` → `BornCompress-Setup.msi` (SHA-256 verified, per-user `msiexec /passive`)
+- **Auto-update runs on launch only** - GitHub `releases/latest` → `latest.json` → `BornCompress-Setup.msi` (SHA-256 verified, per-machine `msiexec /passive`; Windows shows UAC)
 
 ---
 

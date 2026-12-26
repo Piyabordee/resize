@@ -9,7 +9,7 @@
            UpgradeCode="{0A8CCC13-4B00-46ED-8608-622CBF4BA0E1}">
     <Package InstallerVersion="500"
              Compressed="yes"
-             InstallScope="perUser"
+             InstallScope="perMachine"
              Platform="x64"
              Description="BornCompress — compress videos to ~9MB for Discord"
              Comments="MIT licensed" />
@@ -23,8 +23,26 @@
     <!-- No restore point and file costing only: setup starts copying sooner. -->
     <Property Id="MSIFASTINSTALL" Value="3" />
 
+    <!-- Trust the package signer machine-wide (elevated), then register the packaged command for the user. -->
+    <CustomAction Id="TrustShell"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\trust-shell.ps1&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="RegisterShell"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\register-shell.ps1&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="UnregisterShell"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\unregister-shell.ps1&quot;"
+                  Execute="deferred" Impersonate="yes" Return="ignore" />
+    <CustomAction Id="UntrustShell"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\untrust-shell.ps1&quot;"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
     <Directory Id="TARGETDIR" Name="SourceDir">
-      <Directory Id="LocalAppDataFolder">
+      <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="BornCompress" />
       </Directory>
       <Directory Id="DesktopFolder">
@@ -56,15 +74,8 @@
 
     <DirectoryRef Id="INSTALLDIR">
       <Component Id="AppRegistry" Guid="*">
-        <RegistryKey Root="HKCU" Key="Software\BornCompress">
+        <RegistryKey Root="HKLM" Key="Software\BornCompress">
           <RegistryValue Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes" />
-        </RegistryKey>
-        <RegistryKey Root="HKCU" Key="Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB">
-          <RegistryValue Type="string" Value="Compress to ~9MB" />
-          <RegistryValue Name="Icon" Type="string" Value="[INSTALLDIR]BornCompress.exe" />
-          <RegistryKey Key="command">
-            <RegistryValue Type="string" Value="&quot;[INSTALLDIR]BornCompress.exe&quot; &quot;%1&quot;" />
-          </RegistryKey>
         </RegistryKey>
         <RemoveRegistryKey Root="HKCU" Key="Software\Classes\*\shell\CompressTo9MB" Action="removeOnInstall" />
         <RemoveRegistryKey Root="HKCU" Key="Software\Classes\*\shell\CompressVideo" Action="removeOnInstall" />
@@ -74,6 +85,7 @@
         <RemoveFolder Id="RemoveDirEnUs" Directory="dir_en_us" On="uninstall" />
         <RemoveFolder Id="RemoveDirXaml" Directory="dir_Microsoft_UI_Xaml" On="uninstall" />
         <RemoveFolder Id="RemoveDirXamlAssets" Directory="dir_Microsoft_UI_Xaml_Assets" On="uninstall" />
+        <RemoveFolder Id="RemoveDirShell" Directory="dir_shell" On="uninstall" />
       </Component>
     </DirectoryRef>
 
@@ -83,6 +95,13 @@
       <ComponentRef Id="StartMenuShortcut" />
       <ComponentRef Id="DesktopShortcut" />
     </Feature>
+
+    <InstallExecuteSequence>
+      <Custom Action="UnregisterShell" Before="RemoveFiles">REMOVE~="ALL"</Custom>
+      <Custom Action="UntrustShell" After="UnregisterShell">REMOVE~="ALL"</Custom>
+      <Custom Action="TrustShell" After="InstallFiles">NOT (REMOVE~="ALL")</Custom>
+      <Custom Action="RegisterShell" After="WriteRegistryValues">NOT (REMOVE~="ALL")</Custom>
+    </InstallExecuteSequence>
 
     <UIRef Id="BornCompressUI" />
   </Product>

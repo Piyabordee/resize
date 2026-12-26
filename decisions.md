@@ -11,6 +11,12 @@
 - **Why**: The old Inno Setup installer created a Desktop icon and an uninstall entry; the MSI rewrite only created the Start Menu shortcut, so upgrades had no icon on the Desktop.
 - **Impact**: `installer/BornCompress.wxs` gains a `DesktopShortcut` component; uninstall removes both shortcuts. Version bumped to 1.4.1 for the release/auto-update path.
 
+## 2026-12-27: Per-machine MSI with bundled sparse shell package
+
+- **Decision**: The MSI is per-machine (`Program Files\BornCompress`, Public Desktop, All Users Start Menu, UAC) and builds/signs/registers the sparse MSIX context-menu package itself. The signer certificate is trusted in `LocalMachine\TrustedPeople` by an elevated MSI action and removed on uninstall.
+- **Why**: Windows 11's main right-click menu only shows packaged `IExplorerCommand` entries, and the AppX deployment service will not trust a self-signed certificate placed only in `CurrentUser\Root` or `TrustedPeople`. A per-user MSI therefore showed no menu at all on a clean install, while a real trusted code-signing certificate is not available yet. This matches the old Inno Setup behaviour (admin install + desktop icon + uninstall entry).
+- **Impact**: UAC prompt on install, uninstall and auto-update (`msiexec /passive`); install path and CLI examples move to `C:\Program Files\BornCompress`; 46 installed files (39 dist + `CompressVideoExtension.dll` + `shell\` helpers/package); the sparse package is ~19 KB instead of a 23 MB full MSIX. Uninstall removes package, cert, app, both shortcuts and registry keys. Version 1.4.2.
+
 ## 2026-12-27: Right-click opens the Trim screen
 
 - **Decision**: `BornCompress.exe <path>` now selects the file and opens Trim instead of starting compression. The context menu calls the same command.

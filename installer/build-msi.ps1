@@ -1,4 +1,4 @@
-# Builds a per-user MSI installer from ..\dist using WiX Toolset 3.11.
+# Builds a per-machine MSI installer from ..\dist (plus the sparse context menu package) using WiX Toolset 3.11.
 param(
     [string]$Version = "",
     [string]$DistDir = "",
@@ -44,6 +44,19 @@ $outDir = Join-Path $installerDir "out"
 if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 
+# Build the signed sparse shell package and stage it with its per-user registration helper.
+Write-Host "Building context menu package ..."
+& (Join-Path $repoRoot "shell_extension\build_msix.ps1") -Version $Version
+$shellStage = Join-Path $outDir "shell"
+New-Item -ItemType Directory -Path $shellStage -Force | Out-Null
+Copy-Item (Join-Path $repoRoot "shell_extension\CompressVideoExtension.dll") (Join-Path $shellStage "CompressVideoExtension.dll") -Force
+Copy-Item (Join-Path $repoRoot "shell_extension\CompressVideoExtension.msix") (Join-Path $shellStage "BornCompressShell.msix") -Force
+Copy-Item (Join-Path $repoRoot "shell_extension\DiscordVideoCompressor.cer") (Join-Path $shellStage "BornCompressShell.cer") -Force
+Copy-Item (Join-Path $installerDir "shell\register-shell.ps1") $shellStage -Force
+Copy-Item (Join-Path $installerDir "shell\unregister-shell.ps1") $shellStage -Force
+Copy-Item (Join-Path $installerDir "shell\trust-shell.ps1") $shellStage -Force
+Copy-Item (Join-Path $installerDir "shell\untrust-shell.ps1") $shellStage -Force
+
 $candle = Join-Path $toolsDir "candle.exe"
 $light = Join-Path $toolsDir "light.exe"
 $wixUi = Join-Path $toolsDir "WixUIExtension.dll"
@@ -80,6 +93,17 @@ function Add-DirectoryContents {
 
 $rootLength = $DistDir.TrimEnd('\').Length + 1
 Add-DirectoryContents -Directory $DistDir -Indent '      ' -RootLength $rootLength
+$lines.Add('      <Component Id="cmp_shell_dll" Guid="*">')
+$lines.Add('        <File Id="fil_shell_dll" Source="$(var.ShellDir)\CompressVideoExtension.dll" KeyPath="yes" />')
+$lines.Add('      </Component>')
+$lines.Add('      <Directory Id="dir_shell" Name="shell">')
+foreach ($name in @("BornCompressShell.msix", "BornCompressShell.cer", "register-shell.ps1", "unregister-shell.ps1", "trust-shell.ps1", "untrust-shell.ps1")) {
+    $safe = $name -replace '[^A-Za-z0-9]', '_'
+    $lines.Add("        <Component Id=`"cmp_shell_$safe`" Guid=`"*`">")
+    $lines.Add("          <File Id=`"fil_shell_$safe`" Source=`"`$(var.ShellDir)\$name`" KeyPath=`"yes`" />")
+    $lines.Add("        </Component>")
+}
+$lines.Add('      </Directory>')
 $lines.Add('    </DirectoryRef>')
 $lines.Add('  </Fragment>')
 $lines.Add('  <Fragment>')
@@ -107,7 +131,7 @@ $assetsDir = Join-Path $installerDir "assets"
     "-dVersion=$Version" "-dIconFile=$iconFile" "-dAssetsDir=$assetsDir" "-dDistDir=$DistDir" `
     -out $productWixobj (Join-Path $installerDir "BornCompress.wxs")
 if ($LASTEXITCODE -ne 0) { throw "candle failed for BornCompress.wxs" }
-& $candle -nologo -arch x64 -ext $wixUi "-dDistDir=$DistDir" -out $filesWixobj $filesWxs
+& $candle -nologo -arch x64 -ext $wixUi "-dDistDir=$DistDir" "-dShellDir=$shellStage" -out $filesWixobj $filesWxs
 if ($LASTEXITCODE -ne 0) { throw "candle failed for Files.wxs" }
 & $candle -nologo -arch x64 -ext $wixUi "-dAssetsDir=$assetsDir" -out $uiWixobj (Join-Path $installerDir "Ui.wxs")
 if ($LASTEXITCODE -ne 0) { throw "candle failed for Ui.wxs" }

@@ -44,7 +44,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
   - `ffmpeg.exe` only (no `ffprobe.exe`)
 - Excludes `*.pdb`, `*.d`, `*.rlib`, `fake-ffmpeg.exe`, `encode-bench.exe` and other `.exe` files.
 - Current output: **39 files, ~152 MB** (FFmpeg ~94 MiB of it; runtime + apps ~58 MB).
-- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.4.0.0`, read from
+- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.4.1.0`, read from
   `CARGO_PKG_VERSION`) via `rc.exe`; warns and skips if `rc.exe` is absent.
 
 ## 3. Build the MSI (`installer\build-msi.ps1`)
@@ -53,7 +53,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 .\installer\build-msi.ps1
 ```
 
-- Reads the version from `native\Cargo.toml` (`1.4.0`) or takes `-Version`.
+- Reads the version from `native\Cargo.toml` (`1.4.1`) or takes `-Version`.
 - Calls `native\package.ps1` if `dist\BornCompress.exe` is missing (`-SkipPackage` to forbid).
 - Downloads WiX Toolset 3.11 binaries to `installer\.tools\wix311` on first use (pinned SHA-256
   `2C1888D5D1DBA377FC7FA14444CF556963747FF9A0A289A3599CF09DA03B9E2E`).
@@ -62,7 +62,9 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 - Output: `installer\out\BornCompress-Setup.msi` (**~45.6 MB**, embedded CAB, mszip).
 - Per-user MSI (`InstallScope=perUser`, `Platform=x64`):
   - installs to `%LOCALAPPDATA%\BornCompress` (no admin/UAC prompt)
-  - Start Menu shortcut `BornCompress`
+  - Start Menu shortcut `BornCompress` and Desktop shortcut `BornCompress`
+  - standard per-user uninstall entry in *Settings > Apps > Installed apps* (also `Repair` /
+    `Uninstall` in the installer maintenance page)
   - `HKCU\Software\BornCompress\InstallDir` (used by the shell extension and uninstall)
   - video-only legacy menu key `HKCU\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB`
   - `RemoveFolder` entries for the install dir and every subfolder so uninstall leaves nothing
@@ -75,7 +77,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
   `Program Files`). `ICE64` is deliberately NOT suppressed — directories are listed in
   `RemoveFolder`.
 - Verified: `msiexec /i … /qn` installs 39 files with no elevation; installed app runs; `msiexec /x … /qn`
-  removes the folder, shortcut and registry keys. `msiexec /a` extracts exactly the staged file list
+  removes the folder, both shortcuts and registry keys. `msiexec /a` extracts exactly the staged file list
   (no ffprobe, no extra executables, only `en-us` locale).
 - MSI size is dominated by `ffmpeg.exe`; `ffprobe.exe` (another ~98 MB) and 85 unused locale folders
   were removed from the payload.
@@ -89,7 +91,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 3. `cargo test --workspace` → `native\package.ps1` → `installer\build-msi.ps1 -SkipPackage`.
 4. Generate `installer\out\latest.json`:
    ```json
-   {"version":"1.4.0","tag":"v1.4.0","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.4.0/BornCompress-Setup.msi","sha256":"…","size":47800000}
+   {"version":"1.4.1","tag":"v1.4.1","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.4.1/BornCompress-Setup.msi","sha256":"…","size":47800000}
    ```
 5. Create the GitHub Release if missing (`gh release create`, generated notes) and upload
    `BornCompress-Setup.msi` + `latest.json` (`gh release upload --clobber`).
@@ -102,8 +104,8 @@ Release steps for maintainers:
 
 ```powershell
 # 1. bump version in native/Cargo.toml (and AppxManifest.xml for MSIX)
-git commit -am "chore: release v1.4.0"
-git tag v1.4.0
+git commit -am "chore: release v1.4.1"
+git tag v1.4.1
 git push origin main --tags
 ```
 
@@ -120,7 +122,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
   `ffmpeg.exe`/`ffprobe.exe`/`BornCompress-cli.exe`.
 - Generates `mapping.txt` for all staged files, packs with MakeAppx, signs with the local
   self-signed certificate, optionally installs for the current user.
-- `AppxManifest.xml` version is `1.4.0.0`; bump it for every MSIX install. Built artifacts
+- `AppxManifest.xml` version is `1.4.1.0`; bump it for every MSIX install. Built artifacts
   (`staging/`, `.msix`, `mapping.txt`, certs) are gitignored.
 - `register.reg`/`unregister.reg` were removed (MSI + MSIX cover both menu paths).
 
@@ -139,6 +141,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ## Versioning
 
-`1.4.0` — BornCompress rebrand, native trim screen, launch-only auto-update, per-user MSI, single
+`1.4.1` - MSI adds a Desktop shortcut and keeps the per-user uninstall entry.
+`1.4.0` - BornCompress rebrand, native trim screen, launch-only auto-update, per-user MSI, single
 FFmpeg binary. Keep the workspace version in `native/Cargo.toml` as the single source of truth;
 MSI `ProductVersion` and the app's update comparison read it from there.

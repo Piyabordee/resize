@@ -23,11 +23,12 @@ and open it. It installs for your account only, needs no administrator rights, a
 | :---: | :---: | :---: |
 | ![Install page](docs/demo/installer-welcome.png) | ![Installing](docs/demo/installer-progress.png) | ![Ready](docs/demo/installer-done.png) |
 
-You get a Start menu shortcut and the app. Without the [shell extension](#windows-11-menu-extension), **Compress to ~9MB** is under *Show more options*; with it, the command is in the first right-click menu.
+You get a Start menu shortcut, a desktop shortcut and the app. Without the [shell extension](#windows-11-menu-extension), **Compress to ~9MB** is under *Show more options*; with it, the command is in the first right-click menu.
 
 ### Repair or uninstall
 
-Open the same installer again, or uninstall from *Settings > Apps > Installed apps*.
+Open the same installer again, or uninstall from *Settings > Apps > Installed apps*. Uninstalling
+removes the app, the Start menu and desktop shortcuts, and the right-click command.
 
 | Repair or uninstall | App still open | Uninstalled |
 | :---: | :---: | :---: |
@@ -171,7 +172,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 ### Release
 
 1. Set the version in `native/Cargo.toml`.
-2. Push a matching tag, such as `v1.4.0`.
+2. Push a matching tag, such as `v1.4.1`.
 
 The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
 the `latest.json` file that the app's update check reads.

@@ -27,6 +27,17 @@
       <Directory Id="LocalAppDataFolder">
         <Directory Id="INSTALLDIR" Name="BornCompress" />
       </Directory>
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="*">
+          <Shortcut Id="DesktopShortcut"
+                    Name="BornCompress"
+                    Description="Compress videos to ~9MB"
+                    Target="[INSTALLDIR]BornCompress.exe"
+                    WorkingDirectory="INSTALLDIR"
+                    Icon="AppIcon.ico" />
+          <RegistryValue Root="HKCU" Key="Software\BornCompress" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
       <Directory Id="ProgramMenuFolder">
         <Directory Id="AppMenuFolder" Name="BornCompress">
           <Component Id="StartMenuShortcut" Guid="*">
@@ -70,6 +81,7 @@
       <ComponentGroupRef Id="AppFiles" />
       <ComponentRef Id="AppRegistry" />
       <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
     </Feature>
 
     <UIRef Id="BornCompressUI" />

@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: Desktop shortcut restored for MSI installs
+
+- **Decision**: The per-user MSI creates a `BornCompress` shortcut on the Desktop alongside the Start Menu shortcut, and keeps the standard uninstall entry in Settings > Apps plus the installer maintenance page.
+- **Why**: The old Inno Setup installer created a Desktop icon and an uninstall entry; the MSI rewrite only created the Start Menu shortcut, so upgrades had no icon on the Desktop.
+- **Impact**: `installer/BornCompress.wxs` gains a `DesktopShortcut` component; uninstall removes both shortcuts. Version bumped to 1.4.1 for the release/auto-update path.
+
 ## 2026-12-27: Right-click opens the Trim screen
 
 - **Decision**: `BornCompress.exe <path>` now selects the file and opens Trim instead of starting compression. The context menu calls the same command.

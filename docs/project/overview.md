@@ -44,7 +44,7 @@ pass, supports right-click from Explorer, and checks GitHub Releases for updates
 - Rust workspace in `native/`: `core` (library), `gui` (`BornCompress.exe`), `cli` (`BornCompress-cli.exe`), `bench` (`encode-bench.exe`)
 - English-only UI; copy is trimmed to avoid botsplaining (see [[DESIGN]])
 - Windows target (WinUI 3 + self-contained Windows App Runtime beside the exe)
-- Fix version `1.4.0` in `native/Cargo.toml`; tag `v1.4.0` triggers `.github/workflows/release.yml`
+- Fix version `1.4.1` in `native/Cargo.toml`; tag `v1.4.1` triggers `.github/workflows/release.yml`
 - FFmpeg is the only bundled media binary; `ffprobe` was removed
 - Output is H.264 video + AAC audio in MP4
 
@@ -79,7 +79,7 @@ Read with:
 
 - Author: Piyabordee
 - AI-Assisted Development: 100% developed with AI assistance (Author designed logic, AI implemented code)
-- First Release: v1.0.0 (current: v1.4.0, BornCompress rebrand + native trim + auto-update + MSI)
+- First Release: v1.0.0 (current: v1.4.1, BornCompress rebrand + native trim + auto-update + MSI)
 
 ---
 

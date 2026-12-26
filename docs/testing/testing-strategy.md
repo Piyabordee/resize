@@ -105,8 +105,8 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
       `Version X is available`; `Install update` downloads, verifies SHA-256, launches msiexec and
       closes; a bad checksum shows the update error InfoBar.
 - [ ] MSI: `msiexec /i installer\out\BornCompress-Setup.msi /qn` (no UAC) installs under
-      `%LOCALAPPDATA%\BornCompress`, Start Menu shortcut + HKCU menu key exist, installed app works;
-      `msiexec /x … /qn` removes folder, shortcut and registry keys.
+      `%LOCALAPPDATA%\BornCompress`, Start Menu + Desktop shortcuts, uninstall entry and HKCU menu key exist, installed app works;
+      `msiexec /x … /qn` removes folder, both shortcuts and registry keys.
 - [ ] MSI with UI: install, open from the last page, repair, uninstall while the app runs, and cancel
       during copying (nothing may remain in `%LOCALAPPDATA%\BornCompress`).
 - [ ] MSIX shell extension builds and the modern menu launches the installed `BornCompress.exe`.

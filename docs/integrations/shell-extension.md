@@ -65,7 +65,7 @@ generates `mapping.txt`, packs and signs the MSIX.
 
 ### Packaging (MSIX)
 
-- `AppxManifest.xml` version `1.4.0.0`, DisplayName `BornCompress`, no `*` item type
+- `AppxManifest.xml` version `1.4.1.0`, DisplayName `BornCompress`, no `*` item type
 - Package identity/cert subject remain `DiscordVideoCompressor*` for compatibility; bump the
   manifest `Version` for every install
 - `staging/`, `.dll`, `.msix`, `mapping.txt`, certificates are gitignored
@@ -88,7 +88,7 @@ generates `mapping.txt`, packs and signs the MSIX.
 - **MSIX requires a trusted self-signed certificate** — `build_msix.ps1` creates/imports one (admin needed for LocalMachine Root)
 - **Restart Explorer** after installing (`-RestartExplorer` or `taskkill /f /im explorer.exe && start explorer.exe`)
 - **Never register under `*`** — video extensions only
-- **Version bump for updates** — `Add-AppxPackage` rejects the same version; current `1.4.0.0`
+- **Version bump for updates** — `Add-AppxPackage` rejects the same version; current `1.4.1.0`
 - **MSI + MSIX coexist** — MSI writes the legacy HKCU video key; MSIX adds the modern menu entry
 
 ## Troubleshooting

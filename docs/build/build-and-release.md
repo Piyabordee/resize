@@ -24,9 +24,9 @@ deliberately and rerun the UI checklist.
 cargo test --workspace --manifest-path native\Cargo.toml
 ```
 
-36 tests: 21 core unit (bitrate, target/output name, settings, trim command, duration parsing, 43 recorded
+37 tests: 21 core unit (bitrate, target/output name, settings, trim command, duration parsing, 43 recorded
 `parse_ffmpeg_time` cases, copy/cleanup, update manifest/version + local WinHTTP check/download), 8 core
-integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
+integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
 
 ## 2. Stage the app (`native\package.ps1`)
 
@@ -43,7 +43,7 @@ integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
   - `ffmpeg.exe` only (no `ffprobe.exe`)
 - Excludes `*.pdb`, `*.d`, `*.rlib`, `fake-ffmpeg.exe`, `encode-bench.exe` and other `.exe` files.
 - Current output: **39 files, ~163.6 MB** (FFmpeg 9.1 is ~105.5 MiB; runtime + apps ~58 MB).
-- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.5.2.0`, read from
+- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.5.3.0`, read from
   `CARGO_PKG_VERSION`) via `rc.exe`; warns and skips if `rc.exe` is absent.
 
 ## 3. Build the MSI (`installer\build-msi.ps1`)
@@ -52,7 +52,7 @@ integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
 .\installer\build-msi.ps1
 ```
 
-- Reads the version from `native\Cargo.toml` (`1.5.2`) or takes `-Version`.
+- Reads the version from `native\Cargo.toml` (`1.5.3`) or takes `-Version`.
 - Calls `native\package.ps1` if `dist\BornCompress.exe` is missing (`-SkipPackage` to forbid).
 - Downloads WiX Toolset 3.11 binaries to `installer\.tools\wix311` on first use (pinned SHA-256
   `2C1888D5D1DBA377FC7FA14444CF556963747FF9A0A289A3599CF09DA03B9E2E`).
@@ -96,7 +96,7 @@ integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
 - Verified (elevated `msiexec /i ... /passive`, UAC accepted):
   - installs 47 files to `C:\Program Files\BornCompress`, creates Public Desktop + All Users Start
     Menu shortcuts, trusts the package cert in `LocalMachine\TrustedPeople`, registers sparse
-    package `1.5.2.0`, and the Windows 11 right-click menu shows **Compress to ~19MB**
+    package `1.5.3.0`, and the Windows 11 right-click menu shows **Compress to ~19MB**
   - upgrading over a per-user 1.4.1 install leaves one copy, one set of shortcuts and one uninstall entry
   - uninstall removes app folder, shortcuts, package, certificate and registry keys
   - `msiexec /a` extracts the staged file list (no ffprobe, no extra executables, only `en-us` locale)
@@ -116,7 +116,7 @@ integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
    built/signed with a fresh self-signed cert each run.
 4. Generate `installer\out\latest.json`:
    ```json
-   {"version":"1.5.2","tag":"v1.5.2","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.5.2/BornCompress-Setup.msi","sha256":"…","size":47800000}
+   {"version":"1.5.3","tag":"v1.5.3","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.5.3/BornCompress-Setup.msi","sha256":"…","size":47800000}
    ```
 5. Create the GitHub Release if missing (`gh release create`, generated notes) and upload
    `BornCompress-Setup.msi` + `latest.json` (`gh release upload --clobber`).
@@ -130,8 +130,8 @@ Release steps for maintainers:
 
 ```powershell
 # 1. bump version in native/Cargo.toml and shell_extension/AppxManifest.xml
-git commit -am "chore: release v1.5.2"
-git tag v1.5.2
+git commit -am "chore: release v1.5.3"
+git tag v1.5.3
 git push origin main --tags
 ```
 
@@ -158,7 +158,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
   application executable, it runs unpackaged, so the window icon supplies the taskbar icon. Pointing
   the Application entry back at `BornCompress.exe` assigns package identity and the taskbar shows a
   gray placeholder instead.
-- `AppxManifest.xml` version is `1.5.2.0`; bump it with each release. Built artifacts
+- `AppxManifest.xml` version is `1.5.3.0`; bump it with each release. Built artifacts
   (`staging/`, `.msix`, `mapping.txt`, certs) are gitignored.
 - The installed helpers under `shell\` are `register-shell.ps1`, `unregister-shell.ps1`,
   `trust-shell.ps1`, `untrust-shell.ps1` (deferred custom actions) and `remove-per-user.ps1`.
@@ -170,7 +170,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 - [ ] `cargo clippy --workspace --all-targets --manifest-path native\Cargo.toml` is clean
 - [ ] `.\native\package.ps1` succeeds (expect 39 files, ~163.6 MB)
 - [ ] `.\installer\build-msi.ps1` succeeds (~49.1 MB, 47 files installed); elevated install/uninstall is clean; click through install, maintenance and uninstall
-- [ ] Smoke test `dist\BornCompress.exe` (empty, pick/drop, trim + apply + compress to ~19MB, Save to remembered across restart, copy path, cancel, close mid-encode, long warning, error details, light/dark, update banner with local feed)
+- [ ] Smoke test `dist\BornCompress.exe` (empty, pick/drop, trim + apply + compress to ~19MB, Save to remembered across restart, copy path, Done `Show in folder` selects the output in its real folder even when the path has spaces, cancel, close mid-encode, long warning, error details, light/dark, update banner with local feed)
 - [ ] Smoke test `dist\BornCompress-cli.exe` (copy path, encode, `--fast`, `--yes`, `--version`, error codes)
 - [ ] `cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bin encode-bench` if encoding changed
 - [ ] MSIX version bumped with the app; elevated install trusts the cert, registers the sparse package, the Windows 11 right-click menu shows **Compress to ~19MB**, and clicking it opens Trim with the BornCompress icon in the taskbar (no gray placeholder)
@@ -179,6 +179,8 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ## Versioning
 
+`1.5.3` - Fix Done → `Show in folder`: Explorer receives `/select,"<output path>"` as a raw
+argument, so paths with spaces open the output folder with the file selected instead of Documents.
 `1.5.2` - Context-menu launches run unpackaged (sparse package Application Executable is
 `BornCompress-cli.exe`) so the taskbar shows the BornCompress icon; the GUI remembers the last
 Save-to folder in `%APPDATA%\BornCompress\settings.json`.

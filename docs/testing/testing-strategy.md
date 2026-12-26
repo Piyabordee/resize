@@ -15,7 +15,7 @@ CLI argument parsing.
 
 ## Context Snapshot
 
-- **36 tests**: 21 core unit + 8 core integration + 4 GUI unit + 3 CLI argument tests
+- **37 tests**: 21 core unit + 8 core integration + 5 GUI unit + 3 CLI argument tests
 - Core unit tests: `native/crates/core/src/lib.rs`, `native/crates/core/src/update.rs`
 - Core integration tests: `native/crates/core/tests/runner.rs` with `tests/bin/fake_ffmpeg.rs`
 - Update tests spin up a `TcpListener` on `127.0.0.1` and exercise WinHTTP check/download/SHA-256
@@ -70,6 +70,7 @@ Behaviour comes from the input file content (parallel-safe, no env vars):
 |------|-------|
 | Bitrate formula / ranges / formatting | `bitrate_matches_python_examples`, `bitrate_ranges_by_duration`, `formats_durations` |
 | Target / output name / settings | `target_and_output_name` (18.2 MB target, 19.5 MiB copy limit, `_compressed_19mb.mp4`), `settings_remember_output_dir_and_fallback` (saved folder, missing folder fallback, bad JSON) |
+| GUI helpers | `explorer_select_argument_quotes_only_the_path` (`Show in folder` raw argument for spaced and Thai paths) |
 | Progress parser (43 cases) | `parses_progress_times`, `string_cases_match_the_python_recording` |
 | Duration parsing / ffmpeg-only probe | `parses_ffmpeg_duration_lines`, `video_duration_reads_ffmpeg_output` |
 | Command builder incl. trim | `build_command_x264_structure`, `build_command_nvenc_and_fast_mode`, `build_command_rejects_too_long_video`, `build_command_accepts_custom_target_and_audio` (trim `-ss`/`-t` + clip bitrate) |
@@ -103,7 +104,7 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 - [ ] Close the window during encode → app exits fast, no `ffmpeg.exe` child, no partial output.
 - [ ] Over-5-minute untrimmed video → `ContentDialog`; Cancel returns to form.
 - [ ] Invalid/corrupt input → `Couldn't read this video` InfoBar + `Details`.
-- [ ] Done: `Open video`, `Show in folder`, `Compress another`.
+- [ ] Done: `Open video`, `Show in folder` (opens the output folder with the file selected, including paths with spaces), `Compress another`.
 - [ ] Light/dark (`BORNCOMPRESS_THEME=light|dark` QA override) and long Thai/Unicode paths.
 - [ ] Update: with `BORNCOMPRESS_UPDATE_FEED` pointing to a mock release, banner shows
       `Version X is available`; `Install update` downloads, verifies SHA-256, launches msiexec and
@@ -111,7 +112,7 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 - [ ] MSI: run elevated (`msiexec /i installer\out\BornCompress-Setup.msi /passive` and accept UAC)
       installs 47 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
       shortcuts, uninstall entry, `HKLM\Software\BornCompress\InstallDir`, signer cert in
-      `LocalMachine\TrustedPeople`, sparse shell package `1.5.2.0` registered; Windows 11 main
+      `LocalMachine\TrustedPeople`, sparse shell package `1.5.3.0` registered; Windows 11 main
       right-click menu shows **Compress to ~19MB** and opens Trim. Uninstall removes folder,
       shortcuts, package, cert and registry keys.
 - [ ] Normal (non-Fast) compress on FFmpeg 9.1 succeeds; 10-bit/HDR source encodes to 8-bit H.264.

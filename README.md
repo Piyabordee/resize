@@ -180,7 +180,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 ### Release
 
 1. Set the version in `native/Cargo.toml`.
-2. Push a matching tag, such as `v1.5.2`.
+2. Push a matching tag, such as `v1.5.3`.
 
 The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
 the `latest.json` file that the app's update check reads.

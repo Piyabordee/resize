@@ -43,7 +43,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 7. `Compress to ~19MB` probes, builds the plan (with `-ss`/`-t` when trimmed), copies/remuxes untrimmed files up to 19.5 MiB, or starts FFmpeg.
 8. Over 5 minutes of the **selected clip**: `ContentDialog` asks first; `Cancel` returns to the form.
 9. Working: indeterminate → percentage + bar, `Cancel` / `Cancelling…`.
-10. Done: filename, size, `Open video` (ShellExecuteW), `Show in folder`, `Compress another`.
+10. Done: filename, size, `Open video` (ShellExecuteW), `Show in folder` (`explorer.exe /select,"<path>"`), `Compress another`.
 11. Errors show an `InfoBar` + collapsed `Details`.
 12. Picking a path in the Save dialog remembers its folder in `%APPDATA%\BornCompress\settings.json`; later inputs and launches default there while the folder exists (a missing folder falls back next to the source).
 
@@ -53,7 +53,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 
 **Triggered by:** `BornCompress-cli.exe <path> [--fast] [--yes]`.
 
-1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.5.2`.
+1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.5.3`.
 2. Find FFmpeg; missing → `FFmpeg not found`, exit 1.
 3. Default output `{stem}_compressed_19mb.mp4` next to the input.
 4. Full-length file ≤ 19.5 MiB and copy/remux succeeds → `OK (copied, no re-encode): …`, exit 0.
@@ -86,7 +86,7 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 
 - Triggered once in `CompressApp::create`; never polled periodically and not run by the CLI.
 - Request: `GET https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
-  with `User-Agent: BornCompress/1.5.2`, then the release asset `latest.json`.
+  with `User-Agent: BornCompress/1.5.3`, then the release asset `latest.json`.
 - If the manifest `version` is newer than `CARGO_PKG_VERSION`: banner `Version X.Y.Z is available`
   with `Install update` and `Later`.
 - `Install update` downloads `msi_url` via WinHTTP to `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`,

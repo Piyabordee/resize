@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: Show in folder passes a raw Explorer argument (1.5.3)
+
+- **Decision**: Build `/select,"<output path>"` and pass it through `std::os::windows::process::CommandExt::raw_arg` to `explorer.exe`.
+- **Why**: Passing `/select,<path>` as a normal Rust `Command` argument makes the standard quoting wrap the whole token as `"/select,<path>"` when the path contains spaces; Explorer then ignores the selection and opens Documents. Quoting only the path matches what Explorer expects and selects the output in its real folder.
+- **Impact**: `explorer_select_arg` is unit-tested with spaced and Thai paths; CLI and compression logic unchanged. Version 1.5.3.
+
 ## 2026-12-27: Unpackaged context-menu launch and remembered Save-to folder (1.5.2)
 
 - **Decision**: Point the sparse MSIX `<Application Executable>` at `BornCompress-cli.exe` (with `AppListEntry="none"`) instead of `BornCompress.exe`, so the context menu's `ShellExecuteW` on `BornCompress.exe` starts it unpackaged. Persist the folder of any output path chosen in the GUI's Save dialog to `%APPDATA%\BornCompress\settings.json` and use it for new inputs and later runs when the folder still exists.

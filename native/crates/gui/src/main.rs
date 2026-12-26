@@ -1581,9 +1581,17 @@ fn open_with_shell(path: &Path) -> Result<(), String> {
     }
 }
 
+fn explorer_select_arg(path: &Path) -> std::ffi::OsString {
+    let mut arg = std::ffi::OsString::from("/select,\"");
+    arg.push(path.as_os_str());
+    arg.push("\"");
+    arg
+}
+
 fn show_in_folder(path: &Path) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
     Command::new("explorer.exe")
-        .arg(format!("/select,{}", path.display()))
+        .raw_arg(explorer_select_arg(path))
         .spawn()
         .map(|_| ())
         .map_err(|error| error.to_string())
@@ -1605,4 +1613,23 @@ fn parse_startup() -> Startup {
 fn main() {
     let startup = parse_startup();
     windows_reactor::App::run_component::<CompressApp>(startup).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    #[test]
+    fn explorer_select_argument_quotes_only_the_path() {
+        let spaced = explorer_select_arg(Path::new(
+            r"C:\Users\test\My Videos\clip_compressed_19mb.mp4",
+        ));
+        assert_eq!(
+            spaced,
+            OsString::from(r#"/select,"C:\Users\test\My Videos\clip_compressed_19mb.mp4""#)
+        );
+        let thai = explorer_select_arg(Path::new(r"C:\คลิป\clip.mp4"));
+        assert_eq!(thai.to_string_lossy(), r#"/select,"C:\คลิป\clip.mp4""#);
+    }
 }

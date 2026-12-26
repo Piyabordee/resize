@@ -8,7 +8,7 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.2
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.3
 - Output files use `{name}_compressed_19mb.mp4`
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior
@@ -35,7 +35,7 @@
 | `Cancel` / `Cancelling…` | Working button | Cancels FFmpeg; disabled while cancelling |
 | `{size:.2} MB` | Done state | Result size |
 | `Open video` | Done button | Shell-open output |
-| `Show in folder` | Done button | Explorer `/select` on output |
+| `Show in folder` | Done button | Explorer `/select,"<path>"` on output (works when the path has spaces) |
 | `Compress another` | Done button | Clears selection and returns to empty state |
 
 ## Trim Screen

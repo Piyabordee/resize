@@ -16,65 +16,15 @@ pub mod update;
 
 pub use update::{UpdateInfo, check_for_update, download_update, install_update};
 
-pub const TARGET_FILESIZE_MB: f64 = 8.2;
-pub const TARGET_FILESIZE_MB_19: f64 = 18.2;
+pub const TARGET_FILESIZE_MB: f64 = 18.2;
 pub const AUDIO_BITRATE_KBPS: u32 = 128;
 pub const MIN_VIDEO_BITRATE_KBPS: f64 = 64.0;
 pub const MAX_WARN_DURATION_SECONDS: f64 = 300.0;
-/// Inputs at or below 9.5 MiB are copied/remuxed instead of re-encoded in the ~9MB mode.
-pub const COPY_MAX_BYTES: u64 = 9_961_472; // int(9.5 * 1024 * 1024)
-/// Inputs at or below 19.5 MiB are copied/remuxed instead of re-encoded in the ~19MB mode.
-pub const COPY_MAX_BYTES_19: u64 = 20_447_232; // int(19.5 * 1024 * 1024)
+/// Inputs at or below 19.5 MiB are copied/remuxed instead of re-encoded.
+pub const COPY_MAX_BYTES: u64 = 20_447_232; // int(19.5 * 1024 * 1024)
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const MAX_DETAILS_BYTES: usize = 8 * 1024;
-
-/// Output size presets: the original ~9MB target and the ~19MB target for Discord's 20 MB limit.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum TargetSize {
-    #[default]
-    Mb9,
-    Mb19,
-}
-
-impl TargetSize {
-    pub fn target_mb(self) -> f64 {
-        match self {
-            Self::Mb9 => TARGET_FILESIZE_MB,
-            Self::Mb19 => TARGET_FILESIZE_MB_19,
-        }
-    }
-
-    pub fn copy_max_bytes(self) -> u64 {
-        match self {
-            Self::Mb9 => COPY_MAX_BYTES,
-            Self::Mb19 => COPY_MAX_BYTES_19,
-        }
-    }
-
-    pub fn size_mb(self) -> u8 {
-        match self {
-            Self::Mb9 => 9,
-            Self::Mb19 => 19,
-        }
-    }
-
-    /// Button and selector label without a space: `~9MB` or `~19MB`.
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Mb9 => "~9MB",
-            Self::Mb19 => "~19MB",
-        }
-    }
-
-    /// Output filename suffix: `{stem}_compressed_9mb.mp4` or `_19mb.mp4`.
-    pub fn suffix(self) -> &'static str {
-        match self {
-            Self::Mb9 => "9mb",
-            Self::Mb19 => "19mb",
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Encoder {
@@ -271,19 +221,19 @@ fn is_time_char(byte: u8) -> bool {
     byte.is_ascii_digit() || byte == b':' || byte == b'.'
 }
 
-pub fn should_copy_source(input: &Path, target: TargetSize) -> bool {
+pub fn should_copy_source(input: &Path) -> bool {
     fs::metadata(input)
-        .map(|meta| meta.len() <= target.copy_max_bytes())
+        .map(|meta| meta.len() <= COPY_MAX_BYTES)
         .unwrap_or(false)
 }
 
-/// Default MP4 output next to the source: `{stem}_compressed_9mb.mp4` or `_19mb.mp4`.
-pub fn default_output_path(input: &Path, target: TargetSize) -> PathBuf {
+/// Default MP4 output next to the source: `{stem}_compressed_19mb.mp4`.
+pub fn default_output_path(input: &Path) -> PathBuf {
     let stem = input
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| "video".to_string());
-    let file_name = format!("{stem}_compressed_{}.mp4", target.suffix());
+    let file_name = format!("{stem}_compressed_19mb.mp4");
     match input.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.join(file_name),
         _ => PathBuf::from(file_name),
@@ -774,14 +724,15 @@ mod tests {
     fn bitrate_matches_python_examples() {
         approx(
             calculate_video_bitrate(60.0, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS),
-            989.8667,
-            15.0,
+            2356.9067,
+            30.0,
         );
         approx(
             calculate_video_bitrate(30.0, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS),
-            2107.7333,
-            30.0,
+            4841.8133,
+            60.0,
         );
+        assert!(calculate_video_bitrate(1200.0, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS) < 0.0);
         assert!(calculate_video_bitrate(10000.0, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS) < 0.0);
         approx(
             calculate_video_bitrate(60.0, 25.0, AUDIO_BITRATE_KBPS),
@@ -798,10 +749,11 @@ mod tests {
     #[test]
     fn bitrate_ranges_by_duration() {
         for (duration, low, high) in [
-            (30.0, 2000.0, 2200.0),
-            (60.0, 950.0, 1050.0),
-            (120.0, 400.0, 470.0),
-            (300.0, 80.0, 110.0),
+            (30.0, 4700.0, 5000.0),
+            (60.0, 2250.0, 2450.0),
+            (120.0, 1050.0, 1180.0),
+            (300.0, 330.0, 410.0),
+            (600.0, 95.0, 145.0),
         ] {
             let value = calculate_video_bitrate(duration, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS);
             assert!(value >= low && value <= high, "{duration}s -> {value}");
@@ -1052,7 +1004,7 @@ mod tests {
         let dir = temp_dir("copy");
         let small = dir.join("small.mp4");
         fs::write(&small, b"video-bytes").unwrap();
-        assert!(should_copy_source(&small, TargetSize::Mb9));
+        assert!(should_copy_source(&small));
         let output = dir.join("out.mp4");
         assert!(copy_or_remux(Path::new("ffmpeg"), &small, &output));
         assert_eq!(fs::read(&output).unwrap(), b"video-bytes");
@@ -1060,13 +1012,7 @@ mod tests {
         let large = dir.join("large.mp4");
         let file = fs::File::create(&large).unwrap();
         file.set_len(COPY_MAX_BYTES + 1).unwrap();
-        assert!(!should_copy_source(&large, TargetSize::Mb9));
-        assert!(should_copy_source(&large, TargetSize::Mb19));
-
-        let too_large = dir.join("too-large.mp4");
-        let file = fs::File::create(&too_large).unwrap();
-        file.set_len(COPY_MAX_BYTES_19 + 1).unwrap();
-        assert!(!should_copy_source(&too_large, TargetSize::Mb19));
+        assert!(!should_copy_source(&large));
         assert!(!copy_or_remux(
             Path::new("missing-ffmpeg"),
             &dir.join("missing.mkv"),
@@ -1099,48 +1045,16 @@ mod tests {
     }
 
     #[test]
-    fn target_sizes_set_targets_copy_limits_and_names() {
-        assert_eq!(TargetSize::default(), TargetSize::Mb9);
-        assert_eq!(TargetSize::Mb9.target_mb(), TARGET_FILESIZE_MB);
-        assert_eq!(TargetSize::Mb19.target_mb(), TARGET_FILESIZE_MB_19);
-        assert_eq!(TargetSize::Mb9.size_mb(), 9);
-        assert_eq!(TargetSize::Mb19.size_mb(), 19);
-        assert_eq!(TargetSize::Mb19.copy_max_bytes(), COPY_MAX_BYTES_19);
-        assert_eq!(TargetSize::Mb9.label(), "~9MB");
-        assert_eq!(TargetSize::Mb19.label(), "~19MB");
-        assert_eq!(TargetSize::Mb19.suffix(), "19mb");
+    fn target_and_output_name() {
+        assert_eq!(TARGET_FILESIZE_MB, 18.2);
+        assert_eq!(COPY_MAX_BYTES, 20_447_232);
         assert_eq!(
-            default_output_path(Path::new(r"C:\videos\clip.mp4"), TargetSize::Mb19),
+            default_output_path(Path::new(r"C:\videos\clip.mp4")),
             PathBuf::from(r"C:\videos\clip_compressed_19mb.mp4")
         );
         assert_eq!(
-            default_output_path(Path::new("clip.mov"), TargetSize::Mb9),
-            PathBuf::from("clip_compressed_9mb.mp4")
+            default_output_path(Path::new("clip.mov")),
+            PathBuf::from("clip_compressed_19mb.mp4")
         );
-    }
-
-    #[test]
-    fn build_command_19mb_target_raises_video_bitrate() {
-        let target = TargetSize::Mb19;
-        let options = EncodeOptions {
-            target_mb: target.target_mb(),
-            ..EncodeOptions::default()
-        };
-        let plan = build_ffmpeg_command(
-            Path::new("ffmpeg"),
-            Path::new("in.mp4"),
-            Path::new("out.mp4"),
-            60.0,
-            &options,
-            None,
-        )
-        .unwrap();
-        let expected = calculate_video_bitrate(60.0, TARGET_FILESIZE_MB_19, AUDIO_BITRATE_KBPS);
-        approx(plan.video_kbps, expected, 1e-9);
-        assert!(
-            plan.video_kbps > calculate_video_bitrate(60.0, TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS)
-        );
-        let kbps = format!("{}k", expected.trunc() as i64);
-        assert!(plan.command.iter().any(|arg| arg == kbps.as_str()));
     }
 }

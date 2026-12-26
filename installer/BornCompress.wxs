@@ -11,7 +11,7 @@
              Compressed="yes"
              InstallScope="perMachine"
              Platform="x64"
-             Description="BornCompress — compress videos to ~9MB for Discord"
+             Description="BornCompress — compress videos to ~19MB for Discord"
              Comments="MIT licensed" />
     <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of BornCompress is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
@@ -55,7 +55,7 @@
         <Component Id="DesktopShortcut" Guid="*">
           <Shortcut Id="DesktopShortcut"
                     Name="BornCompress"
-                    Description="Compress videos to ~9MB"
+                    Description="Compress videos to ~19MB"
                     Target="[INSTALLDIR]BornCompress.exe"
                     WorkingDirectory="INSTALLDIR"
                     Icon="AppIcon.ico" />
@@ -67,7 +67,7 @@
           <Component Id="StartMenuShortcut" Guid="*">
             <Shortcut Id="StartMenuShortcut"
                       Name="BornCompress"
-                      Description="Compress videos to ~9MB"
+                      Description="Compress videos to ~19MB"
                       Target="[INSTALLDIR]BornCompress.exe"
                       WorkingDirectory="INSTALLDIR"
                       Icon="AppIcon.ico" />

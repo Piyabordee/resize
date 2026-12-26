@@ -1,15 +1,15 @@
 # Project Overview
 
-> BornCompress - a native Windows tool that trims and compresses videos to ~9MB or ~19MB for Discord Free Tier.
+> BornCompress - a native Windows tool that trims and compresses videos to ~19MB for Discord Free Tier.
 
 ---
 
 ## Purpose
 
-Trim a clip to the part worth sharing, then compress it to ~9 MB (8.2 MB target, the default) or
-~19 MB (18.2 MB target) so it can be uploaded to Discord. Discord's free tier limits uploads to
-20 MB (10 MB before August 2026). The app does trim + compress in one FFmpeg pass, supports
-right-click from Explorer, and checks GitHub Releases for updates on launch.
+Trim a clip to the part worth sharing, then compress it to ~19 MB (18.2 MB target) so it can be
+uploaded to Discord. Discord's free tier limits uploads to 20 MB (10 MB before August 2026). The
+app does trim + compress in one FFmpeg pass, supports right-click from Explorer, and checks GitHub
+Releases for updates on launch.
 
 ## Target Users
 
@@ -36,8 +36,8 @@ right-click from Explorer, and checks GitHub Releases for updates on launch.
 ## Entry Points
 
 1. **WinUI 3 window** — drop/choose a video, optionally Trim, then Compress
-2. **Right-click Context Menu** — "Compress to ~9MB" launches `BornCompress.exe <path>` on the Trim screen
-3. **CLI** — `BornCompress-cli.exe <video> [--fast] [--yes] [--19mb]`
+2. **Right-click Context Menu** — "Compress to ~19MB" launches `BornCompress.exe <path>` on the Trim screen
+3. **CLI** — `BornCompress-cli.exe <video> [--fast] [--yes]`
 4. **Auto-update** — once on launch, compares the app version with the latest GitHub Release
 
 ## Context Snapshot
@@ -45,7 +45,7 @@ right-click from Explorer, and checks GitHub Releases for updates on launch.
 - Rust workspace in `native/`: `core` (library), `gui` (`BornCompress.exe`), `cli` (`BornCompress-cli.exe`), `bench` (`encode-bench.exe`)
 - English-only UI; copy is trimmed to avoid botsplaining (see [[DESIGN]])
 - Windows target (WinUI 3 + self-contained Windows App Runtime beside the exe)
-- Fix version `1.5.0` in `native/Cargo.toml`; tag `v1.5.0` triggers `.github/workflows/release.yml`
+- Fix version `1.5.1` in `native/Cargo.toml`; tag `v1.5.1` triggers `.github/workflows/release.yml`
 - FFmpeg is the only bundled media binary; `ffprobe` was removed
 - Output is H.264 video + AAC audio in MP4
 
@@ -80,7 +80,7 @@ Read with:
 
 - Author: Piyabordee
 - AI-Assisted Development: 100% developed with AI assistance (Author designed logic, AI implemented code)
-- First Release: v1.0.0 (current: v1.5.0, optional ~19MB output size for Discord's 20 MB free limit)
+- First Release: v1.0.0 (current: v1.5.1, 19MB-only target for Discord's 20 MB free limit)
 
 ---
 

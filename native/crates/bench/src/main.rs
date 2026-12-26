@@ -2,7 +2,7 @@
 //!
 //! Reference clip: 20 s, 1920x1080, 30 fps, testsrc2 plus temporal/spatial noise
 //! (so the encoder has real detail to spend bits on). The target bitrate is the
-//! same formula the app uses for an 8.2 MB output.
+//! same formula the app uses for an 18.2 MB output.
 //!
 //! Run from the repository root:
 //!
@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 
 const DURATION: f64 = 20.0;
 const FPS: u32 = 30;
-const TARGET_MB: f64 = 8.2;
+const TARGET_MB: f64 = 18.2;
 const AUDIO_KBPS: u32 = 128;
 const VMAF_SECONDS: u32 = 8;
 
@@ -234,7 +234,7 @@ fn make_small(paths: &BenchPaths) {
     if paths.small.exists() {
         return;
     }
-    println!("Generating a small already-under-10MB clip ...");
+    println!("Generating a small already-under-20MB clip ...");
     let output = run(
         Command::new(&paths.ffmpeg)
             .args([
@@ -418,7 +418,7 @@ fn main() {
             / (1024.0 * 1024.0);
         results.push(json!({
             "key": "copy",
-            "label": "stream copy (input already < 10MB)",
+            "label": "stream copy (input already < 20MB)",
             "note": "no quality loss, size unchanged",
             "seconds": round2(copy_seconds),
             "size_mb": round2(size_mb),

@@ -138,7 +138,7 @@ public:
 
     // IExplorerCommand
     STDMETHODIMP GetTitle(IShellItemArray*, LPWSTR* ppszName) {
-        return SHStrDupW(L"Compress to ~9MB", ppszName);
+        return SHStrDupW(L"Compress to ~19MB", ppszName);
     }
 
     STDMETHODIMP GetIcon(IShellItemArray*, LPWSTR* ppszIcon) {
@@ -147,7 +147,7 @@ public:
     }
 
     STDMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* ppszTip) {
-        return SHStrDupW(L"BornCompress: compress a video to ~9MB for Discord", ppszTip);
+        return SHStrDupW(L"BornCompress: compress a video to ~19MB for Discord", ppszTip);
     }
 
     STDMETHODIMP GetCanonicalName(GUID* pguid) {

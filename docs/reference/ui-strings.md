@@ -8,8 +8,8 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.0
-- Output files use `{name}_compressed_9mb.mp4` (default) or `{name}_compressed_19mb.mp4` (`~19MB` / `--19mb`)
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.1
+- Output files use `{name}_compressed_19mb.mp4`
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior
 
@@ -21,9 +21,7 @@
 | `Drop a video here` | Empty state | Drop affordance (drop works anywhere in the window) |
 | `Choose video` | Empty state button | Opens the video picker |
 | `Video` | Selected state label | Source row |
-| `Output size` | Selected state label | Header/automation name of the `~9MB` / `~19MB` radio group |
-| `~9MB` / `~19MB` | Radio buttons | Output target; `~9MB` is the default |
-| `Save to` | Selected state label | Output row (`{name}_compressed_9mb.mp4` or `_19mb.mp4` by output size) |
+| `Save to` | Selected state label | Output row (`{name}_compressed_19mb.mp4`) |
 | `Trim` | Selected state label + button | Trim row; button opens the trim screen |
 | `Full video` | Trim row title | No trim applied |
 | `{start} to {end}` | Trim row title | e.g. `0:02.0 to 0:06.0` |
@@ -31,7 +29,7 @@
 | `Change` | Row buttons | Automation names `Change video`, `Change save location`; trim button is `Trim video` |
 | `Unknown size` | Source subtitle | Metadata missing |
 | `Fast mode (720p, 30 fps)` | Checkbox | Caps resolution and fps |
-| `Compress to ~9MB` / `Compress to ~19MB` | Primary button | Starts compression for the selected output size |
+| `Compress to ~19MB` | Primary button | Starts compression |
 | `Compressing` | Working heading | |
 | `{percent}%` | Working state | Hidden until first FFmpeg timestamp |
 | `Cancel` / `Cancelling…` | Working button | Cancels FFmpeg; disabled while cancelling |
@@ -81,7 +79,7 @@
 | `FFmpeg is missing` | `Reinstall BornCompress to restore it.` |
 | `Couldn't open the file picker` | `Try again.` |
 | `Couldn't read this video` | `Choose a different file.` |
-| `Video is too long for 9 MB` / `Video is too long for 19 MB` | `Compress a shorter clip.` (uses the selected output size) |
+| `Video is too long for 19 MB` | `Compress a shorter clip.` |
 | `Couldn't save the output` | `Choose another save location.` |
 | `Compression failed` | `Try another video, or check Details.` |
 | `Couldn't start compression` | `Reinstall BornCompress if this keeps happening.` |
@@ -107,8 +105,8 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 
 | String | Context |
 | --- | --- |
-| `BornCompress CLI` / `Usage: BornCompress-cli <video> [--fast] [--yes] [--19mb]` | `--help` and missing argument |
-| `--fast` / `--yes` / `--19mb` / `--version` | Usage help lines (`--19mb` = compress to ~19 MB instead of ~9 MB) |
+| `BornCompress CLI` / `Usage: BornCompress-cli <video> [--fast] [--yes]` | `--help` and missing argument |
+| `--fast` / `--yes` / `--version` | Usage help lines |
 | `BornCompress {version}` | `--version` |
 | `FFmpeg not found` | Missing dependency, exit 1 |
 | `[Warning] Very low video bitrate: {kbps:.2} kbps` | Below 64 kbps |
@@ -117,7 +115,7 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 | `Cancelled: user declined a video over 5 minutes` | Declined / non-interactive, exit 1 |
 | `Encoder: NVENC` / `Encoder: NVENC (fast 720p/30)` / `Encoder: x264` | Before encoding |
 | `OK: {path} ({mb:.2} MB)` | Success, exit 0 |
-| `OK (copied, no re-encode): {path} ({mb:.2} MB)` | Untrimmed input within the target copy limit (≤ 9.5 MiB, or ≤ 19.5 MiB with `--19mb`), exit 0 |
+| `OK (copied, no re-encode): {path} ({mb:.2} MB)` | Untrimmed input ≤ 19.5 MiB, exit 0 |
 | `Compression cancelled` | Cancelled run, exit 1 |
 | `ERR: {error}` | Failure, exit 2 |
 
@@ -125,11 +123,11 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 
 | String | Source | Context |
 | --- | --- | --- |
-| `Compress to ~9MB` | `shell_extension/CompressVideoExtension.cpp`, `installer/BornCompress.wxs` | Menu item |
-| `BornCompress: compress a video to ~9MB for Discord` | `shell_extension/CompressVideoExtension.cpp` | Tooltip |
+| `Compress to ~19MB` | `shell_extension/CompressVideoExtension.cpp`, `installer/BornCompress.wxs` | Menu item |
+| `BornCompress: compress a video to ~19MB for Discord` | `shell_extension/CompressVideoExtension.cpp` | Tooltip |
 | `BornCompress` | `installer/BornCompress.wxs`, `AppxManifest.xml` | Product / app display name |
-| `BornCompress — compress videos to ~9MB for Discord` | `installer/BornCompress.wxs` | MSI summary description (metadata, not in-app copy) |
-| `Compress videos to ~9MB` | `installer/BornCompress.wxs` | Start Menu shortcut description |
+| `BornCompress — compress videos to ~19MB for Discord` | `installer/BornCompress.wxs` | MSI summary description (metadata, not in-app copy) |
+| `Compress videos to ~19MB` | `installer/BornCompress.wxs` | Start Menu/Desktop shortcut description |
 
 ### Installer pages (`installer/Ui.wxs`)
 

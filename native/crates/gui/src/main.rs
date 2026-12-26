@@ -13,11 +13,11 @@ use std::thread;
 use std::time::Duration;
 
 use borncompress_core::{
-    CancelFlag, CoreError, EncodeOptions, MAX_WARN_DURATION_SECONDS, RunOutcome, TargetSize,
-    TrimRange, UpdateInfo, build_ffmpeg_command, check_for_update, copy_or_remux,
-    default_output_path, detect_h264_encoder, download_update, env_flag, extract_frame,
-    find_ffmpeg, format_duration, get_video_duration, install_update, remove_partial_output,
-    run_ffmpeg, same_file_path, should_copy_source,
+    CancelFlag, CoreError, EncodeOptions, MAX_WARN_DURATION_SECONDS, RunOutcome, TrimRange,
+    UpdateInfo, build_ffmpeg_command, check_for_update, copy_or_remux, default_output_path,
+    detect_h264_encoder, download_update, env_flag, extract_frame, find_ffmpeg, format_duration,
+    get_video_duration, install_update, remove_partial_output, run_ffmpeg, same_file_path,
+    should_copy_source,
 };
 use windows_pickers::{OpenFilePicker, SaveFilePicker};
 use windows_reactor::*;
@@ -46,7 +46,6 @@ const TRIM_TICK: Duration = Duration::from_millis(33);
 struct Startup {
     path: Option<PathBuf>,
     fast: bool,
-    target: TargetSize,
 }
 
 #[derive(Clone)]
@@ -101,7 +100,7 @@ impl UiError {
         }
     }
 
-    fn from_failure(kind: FailKind, target: TargetSize, details: String) -> Self {
+    fn from_failure(kind: FailKind, details: String) -> Self {
         match kind {
             FailKind::ReadVideo => Self {
                 title: "Couldn't read this video".to_string(),
@@ -109,7 +108,7 @@ impl UiError {
                 details,
             },
             FailKind::TooLong => Self {
-                title: format!("Video is too long for {} MB", target.size_mb()),
+                title: "Video is too long for 19 MB".to_string(),
                 message: "Compress a shorter clip.".to_string(),
                 details,
             },
@@ -168,7 +167,6 @@ enum Message {
     Dropped(Option<PathBuf>),
     DragActive(bool),
     FastChanged(bool),
-    TargetChanged(TargetSize),
     Compress,
     Cancel,
     ConfirmClosed(ContentDialogResult),
@@ -228,7 +226,6 @@ struct CompressApp {
     trim_dir: Option<PathBuf>,
     trim_session: u64,
     fast_mode: bool,
-    target: TargetSize,
     screen: Screen,
     error: Option<UiError>,
     pending: Option<Pending>,
@@ -254,7 +251,6 @@ impl Component for CompressApp {
             trim_dir: None,
             trim_session: 0,
             fast_mode: input.fast,
-            target: input.target,
             screen: Screen::Idle,
             pending: None,
             cancel_flag: None,
@@ -304,7 +300,7 @@ impl Component for CompressApp {
                     .and_then(|path| path.file_name())
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| {
-                        default_output_path(Path::new("video"), self.target)
+                        default_output_path(Path::new("video"))
                             .to_string_lossy()
                             .into_owned()
                     });
@@ -346,7 +342,6 @@ impl Component for CompressApp {
             Message::Dropped(_) => self.drag_active = false,
             Message::DragActive(active) => self.drag_active = active,
             Message::FastChanged(checked) => self.fast_mode = checked,
-            Message::TargetChanged(target) => self.set_target(target),
             Message::Compress => {
                 if matches!(self.screen, Screen::Idle) {
                     self.begin_job(context.completion());
@@ -520,7 +515,7 @@ impl Component for CompressApp {
                     matches!(&self.screen, Screen::Trim(state) if state.session == session);
                 if matches_session {
                     self.screen = Screen::Idle;
-                    self.error = Some(UiError::from_failure(kind, self.target, details));
+                    self.error = Some(UiError::from_failure(kind, details));
                     self.cleanup_trim_dir();
                 }
             }
@@ -714,36 +709,12 @@ impl CompressApp {
         } else {
             0.0
         };
-        // The output size selector is part of the selected-file form.
-        let target_extra = if self.input.is_some() && matches!(self.screen, Screen::Idle) {
-            64.0
-        } else {
-            0.0
-        };
-        (
-            width,
-            base + error_extra + update_extra + trim_extra + target_extra,
-        )
-    }
-
-    fn set_target(&mut self, target: TargetSize) {
-        if self.target == target {
-            return;
-        }
-        let previous = self.target;
-        self.target = target;
-        if let (Some(input), Some(output)) = (&self.input, &self.output)
-            && *output == default_output_path(input, previous)
-        {
-            self.output = Some(default_output_path(input, target));
-        }
-        self.pending = None;
-        self.error = None;
+        (width, base + error_extra + update_extra + trim_extra)
     }
 
     fn set_input(&mut self, path: PathBuf) {
         self.input_size = fs::metadata(&path).ok().map(|meta| meta.len());
-        self.output = Some(default_output_path(&path, self.target));
+        self.output = Some(default_output_path(&path));
         self.input = Some(path);
         self.trim = None;
         self.error = None;
@@ -764,7 +735,6 @@ impl CompressApp {
         };
         let cancel = CancelFlag::new();
         let fast_mode = self.fast_mode;
-        let target = self.target;
         let trim = self.trim;
         self.cancel_flag = Some(cancel.clone());
         self.error = None;
@@ -775,9 +745,7 @@ impl CompressApp {
             cancelling: false,
         };
         self.worker = Some(thread::spawn(move || {
-            worker_job(
-                ffmpeg, input, output, fast_mode, target, trim, cancel, completion,
-            );
+            worker_job(ffmpeg, input, output, fast_mode, trim, cancel, completion);
         }));
     }
 
@@ -819,7 +787,7 @@ impl CompressApp {
             WorkerEvent::Failed { kind, details } => {
                 self.cancel_flag = None;
                 self.screen = Screen::Idle;
-                self.error = Some(UiError::from_failure(kind, self.target, details));
+                self.error = Some(UiError::from_failure(kind, details));
             }
         }
     }
@@ -1023,24 +991,6 @@ impl CompressApp {
                     Some(input.display().to_string()),
                     context.callback(|()| Message::ChooseVideo),
                 ));
-                items.push(
-                    RadioButtons::new()
-                        .header("Output size")
-                        .max_columns(2)
-                        .automation_name("Output size")
-                        .items_source([TargetSize::Mb9.label(), TargetSize::Mb19.label()])
-                        .selected_index(Some(match self.target {
-                            TargetSize::Mb9 => 0,
-                            TargetSize::Mb19 => 1,
-                        }))
-                        .on_selection_changed(context.callback(|index: Option<usize>| {
-                            Message::TargetChanged(match index {
-                                Some(1) => TargetSize::Mb19,
-                                _ => TargetSize::Mb9,
-                            })
-                        }))
-                        .into(),
-                );
                 let output = self.output.clone().unwrap_or_default();
                 let output_title = file_name(&output);
                 let output_subtitle = output
@@ -1088,7 +1038,7 @@ impl CompressApp {
                 items.push(
                     Button::new()
                         .style(ButtonStyle::Accent)
-                        .content(format!("Compress to {}", self.target.label()))
+                        .content("Compress to ~19MB")
                         .horizontal_alignment(HorizontalAlignment::Stretch)
                         .horizontal_content_alignment(HorizontalAlignment::Center)
                         .is_enabled(self.output.is_some())
@@ -1280,13 +1230,11 @@ fn file_row(
 // Workers
 // ---------------------------------------------------------------------------
 
-#[allow(clippy::too_many_arguments)]
 fn worker_job(
     ffmpeg: PathBuf,
     input: PathBuf,
     output: PathBuf,
     fast_mode: bool,
-    target: TargetSize,
     trim: Option<TrimRange>,
     cancel: CancelFlag,
     completion: ComponentCompletion<Message>,
@@ -1314,7 +1262,7 @@ fn worker_job(
     }
 
     if trim.is_none()
-        && should_copy_source(&input, target)
+        && should_copy_source(&input)
         && get_video_duration(&ffmpeg, &input).is_ok()
         && copy_or_remux(&ffmpeg, &input, &output)
     {
@@ -1380,7 +1328,6 @@ fn worker_job(
 
     let encoder = detect_h264_encoder(&ffmpeg);
     let options = EncodeOptions {
-        target_mb: target.target_mb(),
         encoder,
         fast_mode,
         ..EncodeOptions::default()
@@ -1635,17 +1582,14 @@ fn show_in_folder(path: &Path) -> Result<(), String> {
 fn parse_startup() -> Startup {
     let mut path = None;
     let mut fast = env_flag("BORNCOMPRESS_FAST", "BORNCODE_FAST").is_some_and(|value| value == "1");
-    let mut target = TargetSize::Mb9;
     for arg in std::env::args_os().skip(1) {
         if arg == "--fast" {
             fast = true;
-        } else if arg == "--19mb" {
-            target = TargetSize::Mb19;
         } else if path.is_none() && !arg.to_string_lossy().starts_with("--") {
             path = Some(PathBuf::from(arg));
         }
     }
-    Startup { path, fast, target }
+    Startup { path, fast }
 }
 
 fn main() {

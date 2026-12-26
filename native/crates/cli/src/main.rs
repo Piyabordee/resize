@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use borncompress_core::{
     CancelFlag, EncodeOptions, MAX_WARN_DURATION_SECONDS, MIN_VIDEO_BITRATE_KBPS, RunOutcome,
-    TargetSize, build_ffmpeg_command, copy_or_remux, default_output_path, detect_h264_encoder,
-    env_flag, find_ffmpeg, format_duration, get_video_duration, remove_partial_output, run_ffmpeg,
+    build_ffmpeg_command, copy_or_remux, default_output_path, detect_h264_encoder, env_flag,
+    find_ffmpeg, format_duration, get_video_duration, remove_partial_output, run_ffmpeg,
     same_file_path, should_copy_source,
 };
 
@@ -12,7 +12,6 @@ struct Args {
     input: Option<PathBuf>,
     fast: bool,
     yes: bool,
-    target: TargetSize,
     help: bool,
     version: bool,
 }
@@ -26,7 +25,6 @@ where
         input: None,
         fast: env_flag("BORNCOMPRESS_FAST", "BORNCODE_FAST").is_some_and(|value| value == "1"),
         yes: false,
-        target: TargetSize::Mb9,
         help: false,
         version: false,
     };
@@ -36,7 +34,6 @@ where
         match text.as_ref() {
             "--fast" => parsed.fast = true,
             "--yes" | "-y" => parsed.yes = true,
-            "--19mb" => parsed.target = TargetSize::Mb19,
             "--help" | "-h" => parsed.help = true,
             "--version" | "-V" => parsed.version = true,
             _ if text.starts_with("--") => {}
@@ -49,10 +46,9 @@ where
 
 fn usage() {
     println!("BornCompress CLI");
-    println!("Usage: BornCompress-cli <video> [--fast] [--yes] [--19mb]");
+    println!("Usage: BornCompress-cli <video> [--fast] [--yes]");
     println!("  --fast     cap output at 720p / 30 fps");
     println!("  --yes      skip the over-5-minute confirmation");
-    println!("  --19mb     compress to ~19 MB instead of ~9 MB");
     println!("  --version  print the version");
 }
 
@@ -93,15 +89,15 @@ fn main() {
         usage();
         std::process::exit(1);
     };
-    std::process::exit(run(&input, args.fast, args.yes, args.target));
+    std::process::exit(run(&input, args.fast, args.yes));
 }
 
-fn run(input: &Path, fast: bool, yes: bool, target: TargetSize) -> i32 {
+fn run(input: &Path, fast: bool, yes: bool) -> i32 {
     let Some(ffmpeg) = find_ffmpeg() else {
         println!("FFmpeg not found");
         return 1;
     };
-    let output = default_output_path(input, target);
+    let output = default_output_path(input);
     if !input.is_file() {
         println!("ERR: Input file not found: {}", input.display());
         return 2;
@@ -111,7 +107,7 @@ fn run(input: &Path, fast: bool, yes: bool, target: TargetSize) -> i32 {
         return 2;
     }
 
-    if should_copy_source(input, target)
+    if should_copy_source(input)
         && get_video_duration(&ffmpeg, input).is_ok()
         && copy_or_remux(&ffmpeg, input, &output)
     {
@@ -145,7 +141,6 @@ fn run(input: &Path, fast: bool, yes: bool, target: TargetSize) -> i32 {
     };
     let encoder = detect_h264_encoder(&ffmpeg);
     let options = EncodeOptions {
-        target_mb: target.target_mb(),
         encoder,
         fast_mode: fast,
         ..EncodeOptions::default()
@@ -206,14 +201,12 @@ mod tests {
 
     #[test]
     fn parses_positional_and_flags() {
-        let parsed = parse_args(["clip.mp4", "--fast", "--yes", "--19mb"]);
+        let parsed = parse_args(["clip.mp4", "--fast", "--yes"]);
         assert_eq!(parsed.input.as_deref(), Some(Path::new("clip.mp4")));
         assert!(parsed.fast);
         assert!(parsed.yes);
-        assert_eq!(parsed.target, TargetSize::Mb19);
         assert!(!parsed.help);
         assert!(!parsed.version);
-        assert_eq!(parse_args(["clip.mp4"]).target, TargetSize::Mb9);
     }
 
     #[test]
@@ -228,16 +221,12 @@ mod tests {
     #[test]
     fn default_output_names() {
         assert_eq!(
-            default_output_path(Path::new(r"C:\videos\clip.mp4"), TargetSize::Mb9),
-            PathBuf::from(r"C:\videos\clip_compressed_9mb.mp4")
-        );
-        assert_eq!(
-            default_output_path(Path::new("clip.mov"), TargetSize::Mb9),
-            PathBuf::from("clip_compressed_9mb.mp4")
-        );
-        assert_eq!(
-            default_output_path(Path::new(r"C:\videos\clip.mp4"), TargetSize::Mb19),
+            default_output_path(Path::new(r"C:\videos\clip.mp4")),
             PathBuf::from(r"C:\videos\clip_compressed_19mb.mp4")
+        );
+        assert_eq!(
+            default_output_path(Path::new("clip.mov")),
+            PathBuf::from("clip_compressed_19mb.mp4")
         );
     }
 }

@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: 19MB-only target, 9MB preset removed (1.5.1)
+
+- **Decision**: Make ~19MB the only output size. `TARGET_FILESIZE_MB` is 18.2 MB, `COPY_MAX_BYTES` is 20,447,232 (19.5 MiB), outputs are `{stem}_compressed_19mb.mp4`, and the primary button, window error and context menu read ~19MB / 19 MB. Remove `TargetSize`, the GUI `Output size` radio group and the CLI `--19mb` flag; the GUI window returns to 460 × 384.
+- **Why**: Owner direction while 1.5.0 (dual ~9MB / ~19MB) was rolling out: keep only the ~19MB target for Discord's 20 MB free upload limit and remove the old 9MB option that leaves half the allowance unused.
+- **Impact**: Supersedes the 1.5.0 optional ~19MB entry. GUI/CLI always target 18.2 MB and copy/remux untrimmed inputs up to 19.5 MiB. `shell_extension/CompressVideoExtension.cpp`, `installer/BornCompress.wxs` and `AppxManifest.xml` descriptions switch to ~19MB; the legacy `CompressTo9MB` registry cleanup keys stay. Version 1.5.1.
+
 ## 2026-12-27: Optional ~19MB output size for Discord's 20 MB free limit
 
 - **Decision**: Add `TargetSize { Mb9 (default), Mb19 }` to `borncompress-core`. `Mb19` targets 18.2 MB and copies/remuxes untrimmed inputs up to 19.5 MiB; its output is `{stem}_compressed_19mb.mp4`. The GUI adds an `Output size` radio group (~9MB / ~19MB) whose selection updates an untouched default output name and the primary button label; the CLI adds `--19mb`; `BornCompress.exe` accepts `--19mb` too. Both modes keep Fast mode, the 5-minute warning and 128 kbps AAC.

@@ -37,12 +37,12 @@ Read with:
 
 ```text
 native/
-├── Cargo.toml                       # workspace version 1.5.0, release profile (thin LTO, strip)
+├── Cargo.toml                       # workspace version 1.5.1, release profile (thin LTO, strip)
 ├── package.ps1                      # cargo build --release + lean dist\
 └── crates/
     ├── core/                        # borncompress-core (library)
     │   ├── src/lib.rs
-    │   │   ├── constants / TargetSize / Encoder / TrimRange / CoreError
+    │   │   ├── constants / Encoder / TrimRange / CoreError
     │   │   ├── calculate_video_bitrate, format_duration
     │   │   ├── parse_ffmpeg_time, parse_duration_line
     │   │   ├── find_ffmpeg / find_ffmpeg_beside / probe_binary
@@ -56,11 +56,11 @@ native/
     │   └── tests/                   # cases.jsonl (43 parser cases), runner.rs, bin/fake_ffmpeg.rs
     ├── gui/                         # borncompress-gui -> BornCompress.exe
     │   ├── build.rs                 # self-contained runtime + rc.exe icon/version from CARGO_PKG_VERSION
-    │   └── src/main.rs              # CompressApp, Output size selector, update states, workers, pickers, dialogs
+    │   └── src/main.rs              # CompressApp, update states, workers, pickers, dialogs
     │   ├── src/trim.rs              # TrimState, timeline geometry, Trim view
     │   └── src/player.rs            # MediaPlayer frame server -> D3D11 swap chain
     ├── cli/                         # borncompress-cli -> BornCompress-cli.exe
-    │   └── src/main.rs              # args (--fast/--yes/--19mb/--help/--version), console prompt, exit codes
+    │   └── src/main.rs              # args (--fast/--yes/--help/--version), console prompt, exit codes
     └── bench/                       # borncompress-bench -> encode-bench.exe
         └── src/main.rs              # x264/NVENC/copy benchmark -> bench/RESULTS.md
 ```

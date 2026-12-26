@@ -1,6 +1,6 @@
 # BornCompress — Design System
 
-This document records the UI design of **BornCompress** (v1.5.0), a native Windows 11 WinUI 3 app.
+This document records the UI design of **BornCompress** (v1.5.1), a native Windows 11 WinUI 3 app.
 The brand kit in `assets/brand/` supplies the logo, icons and banner; this file covers how the brand
 is applied inside the app and installer.
 
@@ -75,17 +75,17 @@ The BornCompress wordmark stays inside the brand PNG/SVG assets.
 
 ## 4. Layout and States
 
-- **Window**: `460 × 448` for the selected state, `460 × 384` for the empty/working/done states, `800 × 640` for Trim
-  (minimum `520 × 420`); height grows for an error InfoBar (+132), an update banner (+88 / +108 while downloading)
-  and an applied trim (+20); resizable, minimum `380 × 300`.
+- **Window**: `460 × 384` for the main states, `800 × 640` for Trim (minimum `520 × 420`); height grows for an
+  error InfoBar (+132), an update banner (+88 / +108 while downloading) and an applied trim (+20);
+  resizable, minimum `380 × 300`.
 - **Root**: 24 px side padding, 20 px top/bottom padding, wrapped in a vertical `ScrollViewer`
   (`Auto` scrollbar, horizontal disabled) for large text/DPI safety.
 - **Empty**: centered with 44 px top margin: `Drop a video here` (18 px semibold) and Accent
   `Choose video`. No card. Dropping a file anywhere on the window selects it.
-- **Selected (idle)**: rows for `Video`, `Output size` radio group (`~9MB` default / `~19MB`), `Save to`, `Trim`
-  (`Full video` or `0:02.0 to 0:06.0` + `4.0 s`, button `Trim`), checkbox `Fast mode (720p, 30 fps)`, full-width
-  Accent `Compress to ~9MB` or `Compress to ~19MB`. Each row has a semibold title, secondary size/folder line,
-  right-aligned `Change` / `Trim` button with distinct automation names.
+- **Selected (idle)**: rows for `Video`, `Save to`, `Trim` (`Full video` or `0:02.0 to 0:06.0` +
+  `4.0 s`, button `Trim`), checkbox `Fast mode (720p, 30 fps)`, full-width Accent
+  `Compress to ~19MB`. Each row has a semibold title, secondary size/folder line, right-aligned
+  `Change` / `Trim` button with distinct automation names.
 - **Trim**: command row (`Cancel` left, `Trim` centred, `Reset` Subtle + `Apply` Accent right), the
   video letterboxed on Mica and filling the window, one bar with Play/Pause, the track and
   Mute/Unmute, then start time, selected duration and end time. Handles (16 px) sit outside the

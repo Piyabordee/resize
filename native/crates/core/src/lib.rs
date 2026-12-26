@@ -465,8 +465,9 @@ pub fn build_ffmpeg_command(
             .map(OsString::from),
         );
     } else {
-        command.extend(["-vsync", "0"].map(OsString::from));
+        command.extend(["-fps_mode", "passthrough"].map(OsString::from));
     }
+    command.extend(["-pix_fmt", "yuv420p"].map(OsString::from));
     command.extend(["-c:a", "aac", "-b:a"].map(OsString::from));
     command.push(format!("{}k", options.audio_kbps).into());
     command.push(output.as_os_str().to_owned());
@@ -843,8 +844,10 @@ mod tests {
         let preset = command.iter().position(|arg| arg == "-preset").unwrap();
         assert_eq!(command[preset + 1], "faster");
         assert!(command.contains(&format!("{expected_kbps}k")));
-        let vsync = command.iter().position(|arg| arg == "-vsync").unwrap();
-        assert_eq!(command[vsync + 1], "0");
+        let fps_mode = command.iter().position(|arg| arg == "-fps_mode").unwrap();
+        assert_eq!(command[fps_mode + 1], "passthrough");
+        let pix_fmt = command.iter().position(|arg| arg == "-pix_fmt").unwrap();
+        assert_eq!(command[pix_fmt + 1], "yuv420p");
     }
 
     #[test]
@@ -879,7 +882,8 @@ mod tests {
         );
         let rate = command.iter().position(|arg| arg == "-r").unwrap();
         assert_eq!(command[rate + 1], "30");
-        assert!(!command.contains(&"-vsync".to_string()));
+        assert!(!command.contains(&"-fps_mode".to_string()));
+        assert!(command.contains(&"yuv420p".to_string()));
     }
 
     #[test]

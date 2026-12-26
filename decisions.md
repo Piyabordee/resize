@@ -11,6 +11,12 @@
 - **Why**: The old Inno Setup installer created a Desktop icon and an uninstall entry; the MSI rewrite only created the Start Menu shortcut, so upgrades had no icon on the Desktop.
 - **Impact**: `installer/BornCompress.wxs` gains a `DesktopShortcut` component; uninstall removes both shortcuts. Version bumped to 1.4.1 for the release/auto-update path.
 
+## 2026-12-27: FFmpeg 9.1 compatibility and 8-bit output (1.4.4)
+
+- **Decision**: Pin the release workflow's FFmpeg to 9.1 essentials (SHA-256 checked), replace `-vsync 0` with `-fps_mode passthrough`, and always pass `-pix_fmt yuv420p`.
+- **Why**: Release 1.4.3 bundled the then-latest FFmpeg 9.1, which removed `-vsync`; every non-Fast encode failed with `Unrecognized option 'vsync'`. Separately, 10-bit/HDR inputs fail `h264_nvenc` on the probe-passing GTX 1650 because NVENC H.264 takes only 8-bit here; forcing `yuv420p` fixes it.
+- **Impact**: 1.4.4 works with both the older local 2025-08 FFmpeg and 9.1, including 10-bit 1080p and 4K60 8-bit inputs. Dist grows to ~163.6 MB and the MSI to ~49.1 MB because FFmpeg 9.1 is larger. Release builds no longer track unpinned FFmpeg releases.
+
 ## 2026-12-27: The per-machine MSI removes per-user copies itself
 
 - **Decision**: After `InstallFinalize`, the MSI starts `remove-per-user.ps1` as the user without waiting. It uninstalls per-user products with our UpgradeCode, then deletes shortcuts that pointed at the removed copy. The context menu reads `HKLM` before `HKCU`.

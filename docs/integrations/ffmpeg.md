@@ -61,7 +61,7 @@ detail if no duration is found.
 ```text
 ffmpeg -y [-ss START] -i <input> [-t DURATION]
   -c:v libx264 -preset faster -b:v <video_kbps>k
-  -vsync 0
+  -fps_mode passthrough -pix_fmt yuv420p
   -c:a aac -b:a 128k
   <output>
 ```
@@ -71,15 +71,17 @@ ffmpeg -y [-ss START] -i <input> [-t DURATION]
 ```text
 ffmpeg -y [-ss START] -i <input> [-t DURATION]
   -c:v h264_nvenc -preset p1 -rc vbr -tune hq -b:v <video_kbps>k
-  -vsync 0
+  -fps_mode passthrough -pix_fmt yuv420p
   -c:a aac -b:a 128k
   <output>
 ```
 
 - Trim: `-ss <start>` before `-i`, `-t <clip_duration>` after `-i`; bitrate and the >5-minute check
   use `clip_duration`.
-- Fast mode (`--fast` / checkbox): replaces `-vsync 0` with
+- Fast mode (`--fast` / checkbox): replaces `-fps_mode passthrough` with
   `-vf "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease" -r 30`.
+- `-pix_fmt yuv420p`: 8-bit H.264 output; converts 10-bit/HDR sources so NVENC and Discord-compatible
+  playback work. `-vsync` was removed in FFmpeg 9.1; `-fps_mode` is the supported equivalent.
 
 ### Copy / remux (untrimmed inputs ≤ 9.5 MiB)
 
@@ -121,7 +123,8 @@ or timeout falls back to x264. Cached per FFmpeg path. Override: `BORNCOMPRESS_E
 | `-c:v` fallback | `libx264 -preset faster` | CPU H.264 |
 | `-c:v` GPU | `h264_nvenc -preset p1 -rc vbr -tune hq` | GPU H.264 |
 | `-b:v` | `video_kbps` (truncated) | Target bitrate for selected clip |
-| `-vsync` | `0` | Passthrough timing (removed in Fast mode) |
+| `-fps_mode` | `passthrough` | Passthrough timing (removed in Fast mode) |
+| `-pix_fmt` | `yuv420p` | 8-bit H.264 output (10-bit/HDR converted) |
 | `-c:a` / `-b:a` | `aac` / `128k` | Audio |
 | `-y` | flag | Overwrite silently |
 | `-ss` / `-t` | trim range | Only when a trim is applied |

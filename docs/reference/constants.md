@@ -44,7 +44,8 @@ size, quality, or prompts for both the GUI and the CLI.
 NVENC (`-preset p1 -rc vbr -tune hq`), failure/timeout falls back to `libx264 -preset faster`.
 `BORNCOMPRESS_ENCODER=nvenc|x264` forces detection off. Fast mode adds
 `scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease` and `-r 30` (drops
-`-vsync 0`). `should_copy_source()` skips encoding only when there is no trim range.
+`-fps_mode passthrough`). `-pix_fmt yuv420p` forces 8-bit H.264; `should_copy_source()` skips
+encoding only when there is no trim range.
 
 ### Warning threshold
 
@@ -91,7 +92,8 @@ to 10 s uses the 10 s row (~7,000+ kbps video).
 | `-c:v` (GPU) | `h264_nvenc` | GPU encode when probe succeeds | force x264 with env override |
 | `-preset` (GPU) | `p1` | Fastest NVENC preset | `p5`, `p7` slower/better quality |
 | `-ss` / `-t` | trim range | Single-pass trim (`-ss` before `-i`, `-t` after) | — |
-| `-vsync` | `0` | Passthrough frame timing | removed in Fast mode |
+| `-fps_mode` | `passthrough` | Passthrough frame timing (removed in Fast mode) |
+| `-pix_fmt` | `yuv420p` | Force 8-bit H.264 output (10-bit/HDR-safe) |
 | `-vf` (Fast mode) | `scale=…min(1280,iw)…min(720,ih)…` | Cap at 720p | — |
 | `-r` (Fast mode) | `30` | Cap frame rate | — |
 | `-c:a` | `aac` | AAC audio (MP4 standard) | `libmp3lame` |

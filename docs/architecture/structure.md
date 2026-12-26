@@ -37,7 +37,7 @@ Read with:
 
 ```text
 native/
-├── Cargo.toml                       # workspace version 1.4.3, release profile (thin LTO, strip)
+├── Cargo.toml                       # workspace version 1.4.4, release profile (thin LTO, strip)
 ├── package.ps1                      # cargo build --release + lean dist\
 └── crates/
     ├── core/                        # borncompress-core (library)
@@ -113,7 +113,7 @@ native/
 | `native/crates/gui/src/main.rs` | WinUI 3 window, states, trim UI, update banner, pickers, drag-drop |
 | `native/crates/gui/build.rs` | Stages runtime, embeds BornCompress icon/version resource |
 | `native/crates/cli/src/main.rs` | `BornCompress-cli.exe` |
-| `native/package.ps1` | Build and stage lean `dist\` (39 files, ~152 MB) |
+| `native/package.ps1` | Build and stage lean `dist\` (39 files, ~163.6 MB) |
 | `installer/BornCompress.wxs`, `installer/build-msi.ps1`, `installer/shell/` | Per-machine MSI (WiX 3.11); builds + registers the sparse MSIX context menu package |
 | `.github/workflows/release.yml` | Tag `v*` → tests, dist, MSI, `latest.json`, GitHub Release |
 | `shell_extension/` | C++ `IExplorerCommand` DLL + sparse MSIX packaging |

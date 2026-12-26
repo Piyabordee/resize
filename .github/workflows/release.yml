@@ -32,7 +32,13 @@ jobs:
       - name: Download FFmpeg
         shell: pwsh
         run: |
-          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          # Pinned to FFmpeg 9.1; test the real bundled binary before bumping.
+          $url = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.1-essentials_build.zip"
+          Invoke-WebRequest -Uri $url -OutFile ffmpeg.zip
+          $sha = (Get-FileHash ffmpeg.zip -Algorithm SHA256).Hash
+          if ($sha -ne "B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD") {
+            throw "FFmpeg archive checksum mismatch: $sha"
+          }
           Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg -Force
           $exe = Get-ChildItem ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
           Copy-Item $exe.FullName .\ffmpeg.exe -Force

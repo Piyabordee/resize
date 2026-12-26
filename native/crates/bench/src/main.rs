@@ -341,8 +341,10 @@ fn main() {
             .args([
                 "-b:v",
                 &format!("{}k", video_kbps.trunc() as i64),
-                "-vsync",
-                "0",
+                "-fps_mode",
+                "passthrough",
+                "-pix_fmt",
+                "yuv420p",
             ])
             .args(["-c:a", "aac", "-b:a", &format!("{AUDIO_KBPS}k")])
             .arg(&output);

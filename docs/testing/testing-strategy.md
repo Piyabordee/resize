@@ -10,11 +10,12 @@ The workspace tests run without real FFmpeg: a small `fake-ffmpeg` binary stands
 and behaves based on the input file's content. `cargo test --workspace` covers bitrate math, trim
 command construction, duration/progress parsing (43 recorded cases), the FFmpeg runner (progress,
 cancel, failure cleanup), copy/remux, frame extraction, update manifest/version parsing, WinHTTP
-release-check and MSI download (against a local TCP server), and CLI argument parsing.
+release-check and MSI download (against a local TCP server), target presets (~9MB / ~19MB), and CLI
+argument parsing.
 
 ## Context Snapshot
 
-- **30 tests**: 19 core unit + 8 core integration + 3 CLI argument tests
+- **36 tests**: 21 core unit + 8 core integration + 4 GUI unit + 3 CLI argument tests
 - Core unit tests: `native/crates/core/src/lib.rs`, `native/crates/core/src/update.rs`
 - Core integration tests: `native/crates/core/tests/runner.rs` with `tests/bin/fake_ffmpeg.rs`
 - Update tests spin up a `TcpListener` on `127.0.0.1` and exercise WinHTTP check/download/SHA-256
@@ -67,17 +68,18 @@ Behaviour comes from the input file content (parallel-safe, no env vars):
 
 | Area | Tests |
 |------|-------|
-| Bitrate formula / ranges / formatting | `bitrate_matches_python_examples`, `bitrate_ranges_by_duration`, `formats_durations` |
+| Bitrate formula / ranges / formatting | `bitrate_matches_python_examples`, `bitrate_ranges_by_duration`, `formats_durations`, `build_command_19mb_target_raises_video_bitrate` |
+| Target sizes / copy limits / names | `target_sizes_set_targets_copy_limits_and_names` |
 | Progress parser (43 cases) | `parses_progress_times`, `string_cases_match_the_python_recording` |
 | Duration parsing / ffmpeg-only probe | `parses_ffmpeg_duration_lines`, `video_duration_reads_ffmpeg_output` |
 | Command builder incl. trim | `build_command_x264_structure`, `build_command_nvenc_and_fast_mode`, `build_command_rejects_too_long_video`, `build_command_accepts_custom_target_and_audio` (trim `-ss`/`-t` + clip bitrate) |
 | Discovery / encoder | `finds_ffmpeg_beside_executable`, `encoder_override_skips_detection`, `nvenc_probe_success_selects_nvenc` |
-| Copy/remux/cleanup | `copy_threshold_and_mp4_copy`, `failed_remux_removes_partial_output`, `remove_partial_handles_missing_and_existing_files`, `remux_uses_fake_ffmpeg_and_cleans_up_on_failure` |
+| Copy/remux/cleanup | `copy_threshold_and_mp4_copy` (both 9.5 MiB and 19.5 MiB limits), `failed_remux_removes_partial_output`, `remove_partial_handles_missing_and_existing_files`, `remux_uses_fake_ffmpeg_and_cleans_up_on_failure` |
 | Runner | `run_ffmpeg_reports_progress_and_output_size`, `run_ffmpeg_cancel_kills_child_and_removes_partial`, `run_ffmpeg_failure_removes_partial_and_keeps_details` |
 | Frame extraction | `extract_frame_writes_preview_and_reports_failures` |
 | Trim geometry / video fit | `timeline_round_trips_and_clamps`, `timeline_survives_missing_size_and_duration`, `snap_matches_displayed_tenths_and_keeps_exact_end`, `fit_letterboxes_and_pillarboxes` |
 | Update | `parses_and_compares_versions`, `parses_manifest_and_rejects_incomplete`, `update_check_reads_release_and_manifest`, `download_verifies_checksum_and_reports_progress` |
-| CLI args / names | `parses_positional_and_flags`, `help_and_version_flags`, `default_output_names` |
+| CLI args / names | `parses_positional_and_flags` (incl. `--19mb`), `help_and_version_flags`, `default_output_names` (both suffixes) |
 
 ## Manual Checks
 
@@ -85,7 +87,8 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 
 - [ ] Empty state: `Choose video` focused; Enter opens the native picker with the Video filter.
 - [ ] Right-click a video in Explorer → BornCompress opens on the Trim screen for that clip.
-- [ ] Pick a file → `Video`, `Save to`, `Trim` rows show; tooltips show full path.
+- [ ] Pick a file → `Video`, `Output size` (`~9MB` default / `~19MB`), `Save to`, `Trim` rows show; tooltips show full path.
+- [ ] Switch `Output size` to `~19MB`: an untouched `Save to` name becomes `{stem}_compressed_19mb.mp4`, the button reads `Compress to ~19MB`; a custom save name is kept.
 - [ ] Change save location normalizes the extension to `.mp4`.
 - [ ] Drop a video on the window → selects it.
 - [ ] Trim: the video plays with sound; dragging a handle shows that frame and updates the times;
@@ -94,7 +97,8 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
       the selected duration (`ffmpeg -hide_banner -i out.mp4` shows e.g. `Duration: 00:00:04.00`).
 - [ ] Trim > 5 minutes on a long source asks the dialog; a short trim of a long source does not.
 - [ ] `Reset` + Apply clears the trim; Cancel keeps the previous trim.
-- [ ] Small untrimmed file (≤ 9.5 MiB) → Done with copy result; trimmed small file encodes.
+- [ ] Untrimmed file within the chosen target's copy limit (≤ 9.5 MiB in ~9MB, ≤ 19.5 MiB in ~19MB) → Done with copy result; trimmed or larger files encode to roughly the target (~8 MB or ~18 MB).
+- [ ] CLI: `--19mb` writes `_compressed_19mb.mp4` (~18 MB on a long 1080p clip), copies an untrimmed 10–19.5 MiB file, and `--help` lists `--19mb`.
 - [ ] Cancel during encode returns to the form with no partial file.
 - [ ] Close the window during encode → app exits fast, no `ffmpeg.exe` child, no partial output.
 - [ ] Over-5-minute untrimmed video → `ContentDialog`; Cancel returns to form.
@@ -107,7 +111,7 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 - [ ] MSI: run elevated (`msiexec /i installer\out\BornCompress-Setup.msi /passive` and accept UAC)
       installs 47 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
       shortcuts, uninstall entry, `HKLM\Software\BornCompress\InstallDir`, signer cert in
-      `LocalMachine\TrustedPeople`, sparse shell package `1.4.4.0` registered; Windows 11 main
+      `LocalMachine\TrustedPeople`, sparse shell package `1.5.0.0` registered; Windows 11 main
       right-click menu shows **Compress to ~9MB** and opens Trim. Uninstall removes folder,
       shortcuts, package, cert and registry keys.
 - [ ] Normal (non-Fast) compress on FFmpeg 9.1 succeeds; 10-bit/HDR source encodes to 8-bit H.264.

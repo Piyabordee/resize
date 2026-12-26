@@ -83,7 +83,7 @@ ffmpeg -y [-ss START] -i <input> [-t DURATION]
 - `-pix_fmt yuv420p`: 8-bit H.264 output; converts 10-bit/HDR sources so NVENC and Discord-compatible
   playback work. `-vsync` was removed in FFmpeg 9.1; `-fps_mode` is the supported equivalent.
 
-### Copy / remux (untrimmed inputs ≤ 9.5 MiB)
+### Copy / remux (untrimmed inputs within the target's copy limit: ≤ 9.5 MiB for ~9MB, ≤ 19.5 MiB for ~19MB)
 
 - `.mp4` → `std::fs::copy`
 - Other containers → `ffmpeg -y -hide_banner -loglevel error -i <input> -c copy -movflags +faststart <output>`
@@ -133,8 +133,8 @@ or timeout falls back to x264. Cached per FFmpeg path. Override: `BORNCOMPRESS_E
 
 - **FFmpeg writes progress to stderr with `\r`** — not stdout/newlines.
 - **`-y` overwrites silently**; output overwrite is intentional.
-- **VBR overshoots**: target 8.2 MB; NVENC on long low-bitrate clips can exceed 10 MB
-  (`BORNCOMPRESS_ENCODER=x264` workaround).
+- **VBR overshoots**: targets 8.2 MB (~9MB mode) or 18.2 MB (~19MB mode); NVENC on long
+  low-bitrate clips can exceed 10 MB / 20 MB (`BORNCOMPRESS_ENCODER=x264` workaround).
 - **No ffprobe**: don't reintroduce `ffprobe.exe` in packaging/scripts.
 - **Unicode paths** are passed as `OsString` args, never lossy strings.
 - **Reactor setup** stages unused WebView2 DLLs; `native\package.ps1` drops

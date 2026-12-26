@@ -11,7 +11,7 @@
     <Identity
         Name="DiscordVideoCompressor.ShellExtension"
         Publisher="CN=DiscordVideoCompressor"
-        Version="1.4.4.0"
+        Version="1.5.0.0"
         ProcessorArchitecture="x64" />
 
     <Properties>

@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: Optional ~19MB output size for Discord's 20 MB free limit
+
+- **Decision**: Add `TargetSize { Mb9 (default), Mb19 }` to `borncompress-core`. `Mb19` targets 18.2 MB and copies/remuxes untrimmed inputs up to 19.5 MiB; its output is `{stem}_compressed_19mb.mp4`. The GUI adds an `Output size` radio group (~9MB / ~19MB) whose selection updates an untouched default output name and the primary button label; the CLI adds `--19mb`; `BornCompress.exe` accepts `--19mb` too. Both modes keep Fast mode, the 5-minute warning and 128 kbps AAC.
+- **Why**: Discord raised its free upload limit from 10 MB to 20 MB in August 2026 (Discord Help Center), so the original ~9MB target leaves half the allowance unused. An 18.2 MB target keeps a 1.8 MB margin under 20 MB, mirroring the 8.2 MB target under 10 MB. Keeping ~9MB as the default avoids changing existing output names and still serves tighter caps.
+- **Impact**: `EncodeOptions.target_mb` receives `TargetSize::target_mb()`; `should_copy_source()` takes a `TargetSize`; `default_output_path(input, target)` moves to core for both GUI and CLI. The MSIX context menu still registers one verb (`Compress to ~9MB`) that opens ~9MB mode; switch Output size on the main screen for ~19MB. Version 1.5.0.
+
 ## 2026-12-27: Desktop shortcut restored for MSI installs
 
 - **Decision**: The per-user MSI creates a `BornCompress` shortcut on the Desktop alongside the Start Menu shortcut, and keeps the standard uninstall entry in Settings > Apps plus the installer maintenance page.

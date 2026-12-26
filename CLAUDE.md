@@ -13,7 +13,7 @@
 | Name | BornCompress |
 | Type | Desktop utility (Windows 10/11, WinUI 3) |
 | Stack | Rust 1.95+, windows-reactor 0.101 (WinUI 3), windows-pickers, windows-sys (Shell + WinHTTP), FFmpeg, WiX 3.11 MSI, C++ shell extension |
-| Version | 1.4.4 |
+| Version | 1.5.0 |
 | License | MIT |
 
 ---
@@ -66,7 +66,7 @@ discord-video-compressor/
 │   │   └── ui-strings.md        # English UI string reference
 │   └── demo/                    # README screenshots
 ├── native/
-│   ├── Cargo.toml               # Workspace (version 1.4.4): core, gui, cli, bench
+│   ├── Cargo.toml               # Workspace (version 1.5.0): core, gui, cli, bench
 │   ├── package.ps1              # cargo build + stage lean dist/
 │   └── crates/
 │       ├── core/                # Compression logic, FFmpeg runner, trim, update, WinHTTP
@@ -98,7 +98,7 @@ discord-video-compressor/
 .\native\package.ps1                                  # build workspace + stage dist/
 .\installer\build-msi.ps1                             # -> installer\out\BornCompress-Setup.msi
 native\target\release\BornCompress.exe                # run GUI (or dist\BornCompress.exe)
-native\target\release\BornCompress-cli.exe "video.mp4" # CLI (--fast / --yes / --version)
+native\target\release\BornCompress-cli.exe "video.mp4" # CLI (--fast / --yes / --19mb / --version)
 cargo test --workspace --manifest-path native\Cargo.toml
 cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bin encode-bench
 ```
@@ -110,9 +110,9 @@ cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bi
 1. **English-only UI, no botsplaining** - all user-facing strings are English; no filler captions, no narration of controls, no disclaimers. Check [[docs/reference/ui-strings]] and `DESIGN.md`.
 2. **FFmpeg only** - no ffprobe. Use `borncompress_core::find_ffmpeg` and handle the missing case (GUI InfoBar, CLI message + exit 1).
 3. **Core owns the rules** - bitrate, trim args, command building, copy threshold, long-video threshold, progress/duration parsing, frame extraction, update logic and cleanup live in `crates/core`; GUI and CLI call them.
-4. **Target output ~8.2 MB** - safety margin under Discord's 10 MB Free Tier limit; see [[docs/reference/constants]].
+4. **Target sizes live in core** - the default ~9MB mode targets 8.2 MB under the old 10 MB cap; the ~19MB mode (`TargetSize::Mb19`, GUI Output size / CLI `--19mb`) targets 18.2 MB for Discord's 20 MB free limit. Copy thresholds and output names come from `TargetSize`; see [[docs/reference/constants]].
 5. **windows-reactor is pinned** - `=0.101.0` is a preview API with no MediaPlayerElement; trim plays video through `MediaPlayer` frame-server mode into a `SwapChainPanel` (`gui/src/player.rs`), with FFmpeg stills as fallback. Keep UI code thin; blocking work stays on worker threads and returns through `ComponentCompletion`; UI updates only on the UI thread.
-6. **Version + release stay in sync** - `native/Cargo.toml` is the single version source (`1.4.4`); tags are `vX.Y.Z` and must match it; the release workflow uploads `BornCompress-Setup.msi` + `latest.json` for the in-app updater.
+6. **Version + release stay in sync** - `native/Cargo.toml` is the single version source (`1.5.0`); tags are `vX.Y.Z` and must match it; the release workflow uploads `BornCompress-Setup.msi` + `latest.json` for the in-app updater.
 
 ---
 

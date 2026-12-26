@@ -8,8 +8,8 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.4.4
-- Output files use `{name}_compressed_9mb.mp4`
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.0
+- Output files use `{name}_compressed_9mb.mp4` (default) or `{name}_compressed_19mb.mp4` (`~19MB` / `--19mb`)
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior
 
@@ -21,7 +21,9 @@
 | `Drop a video here` | Empty state | Drop affordance (drop works anywhere in the window) |
 | `Choose video` | Empty state button | Opens the video picker |
 | `Video` | Selected state label | Source row |
-| `Save to` | Selected state label | Output row |
+| `Output size` | Selected state label | Header/automation name of the `~9MB` / `~19MB` radio group |
+| `~9MB` / `~19MB` | Radio buttons | Output target; `~9MB` is the default |
+| `Save to` | Selected state label | Output row (`{name}_compressed_9mb.mp4` or `_19mb.mp4` by output size) |
 | `Trim` | Selected state label + button | Trim row; button opens the trim screen |
 | `Full video` | Trim row title | No trim applied |
 | `{start} to {end}` | Trim row title | e.g. `0:02.0 to 0:06.0` |
@@ -29,7 +31,7 @@
 | `Change` | Row buttons | Automation names `Change video`, `Change save location`; trim button is `Trim video` |
 | `Unknown size` | Source subtitle | Metadata missing |
 | `Fast mode (720p, 30 fps)` | Checkbox | Caps resolution and fps |
-| `Compress to ~9MB` | Primary button | Starts compression |
+| `Compress to ~9MB` / `Compress to ~19MB` | Primary button | Starts compression for the selected output size |
 | `Compressing` | Working heading | |
 | `{percent}%` | Working state | Hidden until first FFmpeg timestamp |
 | `Cancel` / `Cancelling…` | Working button | Cancels FFmpeg; disabled while cancelling |
@@ -79,7 +81,7 @@
 | `FFmpeg is missing` | `Reinstall BornCompress to restore it.` |
 | `Couldn't open the file picker` | `Try again.` |
 | `Couldn't read this video` | `Choose a different file.` |
-| `Video is too long for 9 MB` | `Compress a shorter clip.` |
+| `Video is too long for 9 MB` / `Video is too long for 19 MB` | `Compress a shorter clip.` (uses the selected output size) |
 | `Couldn't save the output` | `Choose another save location.` |
 | `Compression failed` | `Try another video, or check Details.` |
 | `Couldn't start compression` | `Reinstall BornCompress if this keeps happening.` |
@@ -93,7 +95,7 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 | String | Context |
 | --- | --- |
 | `Choose video` | Open dialog title; filter `Video (*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.wmv;*.flv;*.ts;*.mts;*.m2ts;*.mpg;*.mpeg;*.3gp;*.ogv)` plus All files |
-| `Save output` | Save dialog title; filter `MP4 video (*.mp4)` plus All files; default extension `mp4` |
+| `Save output` | Save dialog title; filter `MP4 video (*.mp4)` plus All files; default extension `mp4`; suggested name follows the selected output size |
 
 ## Drop Target
 
@@ -105,8 +107,8 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 
 | String | Context |
 | --- | --- |
-| `BornCompress CLI` / `Usage: BornCompress-cli <video> [--fast] [--yes]` | `--help` and missing argument |
-| `--fast` / `--yes` / `--version` | Usage help lines |
+| `BornCompress CLI` / `Usage: BornCompress-cli <video> [--fast] [--yes] [--19mb]` | `--help` and missing argument |
+| `--fast` / `--yes` / `--19mb` / `--version` | Usage help lines (`--19mb` = compress to ~19 MB instead of ~9 MB) |
 | `BornCompress {version}` | `--version` |
 | `FFmpeg not found` | Missing dependency, exit 1 |
 | `[Warning] Very low video bitrate: {kbps:.2} kbps` | Below 64 kbps |
@@ -115,7 +117,7 @@ Other UI text: `Details` (Expander header), `Close` (InfoBar close).
 | `Cancelled: user declined a video over 5 minutes` | Declined / non-interactive, exit 1 |
 | `Encoder: NVENC` / `Encoder: NVENC (fast 720p/30)` / `Encoder: x264` | Before encoding |
 | `OK: {path} ({mb:.2} MB)` | Success, exit 0 |
-| `OK (copied, no re-encode): {path} ({mb:.2} MB)` | Untrimmed input ≤ 9.5 MiB, exit 0 |
+| `OK (copied, no re-encode): {path} ({mb:.2} MB)` | Untrimmed input within the target copy limit (≤ 9.5 MiB, or ≤ 19.5 MiB with `--19mb`), exit 0 |
 | `Compression cancelled` | Cancelled run, exit 1 |
 | `ERR: {error}` | Failure, exit 2 |
 

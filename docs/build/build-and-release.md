@@ -24,9 +24,9 @@ deliberately and rerun the UI checklist.
 cargo test --workspace --manifest-path native\Cargo.toml
 ```
 
-30 tests: 19 core unit (bitrate, trim command, duration parsing, 43 recorded `parse_ffmpeg_time`
-cases, copy/cleanup, update manifest/version + local WinHTTP check/download), 8 core integration
-tests with `fake-ffmpeg`, 3 CLI argument tests.
+36 tests: 21 core unit (bitrate, target presets/names, trim command, duration parsing, 43 recorded
+`parse_ffmpeg_time` cases, copy/cleanup, update manifest/version + local WinHTTP check/download), 8 core
+integration tests with `fake-ffmpeg`, 4 GUI unit tests, 3 CLI argument tests.
 
 ## 2. Stage the app (`native\package.ps1`)
 
@@ -43,7 +43,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
   - `ffmpeg.exe` only (no `ffprobe.exe`)
 - Excludes `*.pdb`, `*.d`, `*.rlib`, `fake-ffmpeg.exe`, `encode-bench.exe` and other `.exe` files.
 - Current output: **39 files, ~163.6 MB** (FFmpeg 9.1 is ~105.5 MiB; runtime + apps ~58 MB).
-- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.4.4.0`, read from
+- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.5.0.0`, read from
   `CARGO_PKG_VERSION`) via `rc.exe`; warns and skips if `rc.exe` is absent.
 
 ## 3. Build the MSI (`installer\build-msi.ps1`)
@@ -52,7 +52,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 .\installer\build-msi.ps1
 ```
 
-- Reads the version from `native\Cargo.toml` (`1.4.4`) or takes `-Version`.
+- Reads the version from `native\Cargo.toml` (`1.5.0`) or takes `-Version`.
 - Calls `native\package.ps1` if `dist\BornCompress.exe` is missing (`-SkipPackage` to forbid).
 - Downloads WiX Toolset 3.11 binaries to `installer\.tools\wix311` on first use (pinned SHA-256
   `2C1888D5D1DBA377FC7FA14444CF556963747FF9A0A289A3599CF09DA03B9E2E`).
@@ -96,7 +96,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
 - Verified (elevated `msiexec /i ... /passive`, UAC accepted):
   - installs 47 files to `C:\Program Files\BornCompress`, creates Public Desktop + All Users Start
     Menu shortcuts, trusts the package cert in `LocalMachine\TrustedPeople`, registers sparse
-    package `1.4.4.0`, and the Windows 11 right-click menu shows **Compress to ~9MB**
+    package `1.5.0.0`, and the Windows 11 right-click menu shows **Compress to ~9MB**
   - upgrading over a per-user 1.4.1 install leaves one copy, one set of shortcuts and one uninstall entry
   - uninstall removes app folder, shortcuts, package, certificate and registry keys
   - `msiexec /a` extracts the staged file list (no ffprobe, no extra executables, only `en-us` locale)
@@ -116,7 +116,7 @@ tests with `fake-ffmpeg`, 3 CLI argument tests.
    built/signed with a fresh self-signed cert each run.
 4. Generate `installer\out\latest.json`:
    ```json
-   {"version":"1.4.4","tag":"v1.4.4","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.4.4/BornCompress-Setup.msi","sha256":"…","size":47800000}
+   {"version":"1.5.0","tag":"v1.5.0","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.5.0/BornCompress-Setup.msi","sha256":"…","size":47800000}
    ```
 5. Create the GitHub Release if missing (`gh release create`, generated notes) and upload
    `BornCompress-Setup.msi` + `latest.json` (`gh release upload --clobber`).
@@ -130,8 +130,8 @@ Release steps for maintainers:
 
 ```powershell
 # 1. bump version in native/Cargo.toml and shell_extension/AppxManifest.xml
-git commit -am "chore: release v1.4.4"
-git tag v1.4.4
+git commit -am "chore: release v1.5.0"
+git tag v1.5.0
 git push origin main --tags
 ```
 
@@ -153,7 +153,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 - `FindAppExe()` reads `InstallDir` from `HKLM` then `HKCU\Software\BornCompress`, then falls back to
   `%LOCALAPPDATA%\BornCompress\BornCompress.exe` and `C:\Program Files\BornCompress\BornCompress.exe`.
   On click it runs `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
-- `AppxManifest.xml` version is `1.4.4.0`; bump it with each release. Built artifacts
+- `AppxManifest.xml` version is `1.5.0.0`; bump it with each release. Built artifacts
   (`staging/`, `.msix`, `mapping.txt`, certs) are gitignored.
 - The installed helpers under `shell\` are `register-shell.ps1`, `unregister-shell.ps1`,
   `trust-shell.ps1`, `untrust-shell.ps1` (deferred custom actions) and `remove-per-user.ps1`.
@@ -165,8 +165,8 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 - [ ] `cargo clippy --workspace --all-targets --manifest-path native\Cargo.toml` is clean
 - [ ] `.\native\package.ps1` succeeds (expect 39 files, ~163.6 MB)
 - [ ] `.\installer\build-msi.ps1` succeeds (~49.1 MB, 47 files installed); elevated install/uninstall is clean; click through install, maintenance and uninstall
-- [ ] Smoke test `dist\BornCompress.exe` (empty, pick/drop, trim + apply + compress, cancel, close mid-encode, long warning, error details, light/dark, update banner with local feed)
-- [ ] Smoke test `dist\BornCompress-cli.exe` (copy path, encode, `--fast`, `--yes`, `--version`, error codes)
+- [ ] Smoke test `dist\BornCompress.exe` (empty, pick/drop, Output size ~9MB/~19MB + output rename, trim + apply + compress, copy path, cancel, close mid-encode, long warning, error details, light/dark, update banner with local feed)
+- [ ] Smoke test `dist\BornCompress-cli.exe` (copy path, encode, `--fast`, `--yes`, `--19mb`, `--version`, error codes)
 - [ ] `cargo run --release --manifest-path native\Cargo.toml -p borncompress-bench --bin encode-bench` if encoding changed
 - [ ] MSIX version bumped with the app; elevated install trusts the cert, registers the sparse package, and the Windows 11 right-click menu shows **Compress to ~9MB**
 - [ ] README/DESIGN screenshots refreshed if the UI changed
@@ -174,6 +174,8 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ## Versioning
 
+`1.5.0` - Optional ~19MB output size (`Output size` radio group, CLI `--19mb`) for Discord's 20 MB free
+limit; ~9MB remains the default.
 `1.4.4` - Pin bundled FFmpeg to 9.1 and replace removed `-vsync 0` with `-fps_mode passthrough`;
 force 8-bit `-pix_fmt yuv420p` so 10-bit/HDR inputs encode.
 `1.4.3` - MSI removes the per-user 1.4.1 (or older) copy and its shortcuts; the context menu prefers the

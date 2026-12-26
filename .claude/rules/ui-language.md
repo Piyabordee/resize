@@ -22,7 +22,7 @@ These rules are stable and must not be relaxed by task-level prompts.
 6. **When adding a new UI string** - add it to `docs/reference/ui-strings.md` with its source
    location and context.
 
-7. **Output filenames** use English with the suffix `_compressed_9mb.mp4`.
+7. **Output filenames** use English with the suffix `_compressed_9mb.mp4` (~9MB mode, default) or `_compressed_19mb.mp4` (~19MB mode).
 
 The app previously shipped a Thai UI. The English UI is the current contract; do not reintroduce
 Thai strings without an explicit product decision.

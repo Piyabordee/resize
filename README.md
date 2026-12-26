@@ -4,7 +4,7 @@
 
 # BornCompress
 
-**Trim a video, compress it to ~9MB, share it on Discord.**
+**Trim a video, compress it to ~9MB or ~19MB, share it on Discord.**
 
 A native Windows app built with Rust and WinUI 3.
 
@@ -54,8 +54,8 @@ Both undo everything setup had copied.
 
 ### 1. Choose a video
 
-Drop a file on the window or click **Choose video**. The result is saved next to the original as
-`{name}_compressed_9mb.mp4` unless you change it.
+Drop a file on the window or click **Choose video**. Pick **Output size** (`~9MB` or `~19MB`; see [Output size](#output-size)) and the result is saved next to the original as
+`{name}_compressed_9mb.mp4` or `{name}_compressed_19mb.mp4` unless you change it.
 
 | Start | Video chosen |
 | :---: | :---: |
@@ -79,19 +79,28 @@ Click **Trim**, drag the two handles around the part you want, and press play to
 
 ### 3. Compress
 
-Click **Compress to ~9MB**. Cancelling or closing the window stops the work and deletes the
+Click **Compress to ~9MB** or **Compress to ~19MB**. Cancelling or closing the window stops the work and deletes the
 unfinished file.
 
 | Compressing | Done |
 | :---: | :---: |
 | ![Compressing](docs/demo/app-progress.png) | ![Done](docs/demo/app-done.png) |
 
-**Fast mode** outputs 720p at 30 fps. An untrimmed video that is already 9.5 MiB or smaller is copied
-without re-encoding.
+**Fast mode** outputs 720p at 30 fps. An untrimmed video that already fits the chosen size (≤ 9.5 MiB
+for ~9MB, ≤ 19.5 MiB for ~19MB) is copied without re-encoding.
+
+### Output size
+
+Discord's free upload limit is 20 MB (raised from 10 MB in August 2026). **~19MB** targets 18.2 MB
+and keeps more quality; **~9MB** stays the default for tighter limits and keeps the original
+`_compressed_9mb.mp4` name. Switching **Output size** renames the default output and the primary
+button; a save name you picked yourself is kept.
 
 ### From the right-click menu
 
-**Compress to ~9MB** opens the clip on the Trim screen. It only appears on video files.
+**Compress to ~9MB** opens the clip on the Trim screen in ~9MB mode. It only appears on video files.
+For ~19MB from Explorer, leave Trim with **Apply** or **Cancel** and pick **Output size → ~19MB** on the
+main screen.
 
 <img src="docs/demo/context-menu-video.png" width="300" alt="Compress to ~9MB in the Windows 11 right-click menu">
 
@@ -130,18 +139,20 @@ The app follows the Windows theme.
 $cli = "C:\Program Files\BornCompress\BornCompress-cli.exe"
 & $cli "C:\Videos\clip.mkv"
 & $cli --fast "C:\Videos\clip.mkv"   # 720p, 30 fps
+& $cli --19mb "C:\Videos\clip.mkv"   # ~19 MB instead of ~9 MB
 & $cli --yes "C:\Videos\long.mp4"    # don't ask about videos over 5 minutes
 ```
 
-Exit codes: `0` success, `1` cancelled or FFmpeg missing, `2` failed.
+The CLI writes `{name}_compressed_9mb.mp4`, or `{name}_compressed_19mb.mp4` with `--19mb`, next to the
+source. Exit codes: `0` success, `1` cancelled or FFmpeg missing, `2` failed.
 
 ## Good to know
 
 - **Formats:** `.mp4` `.m4v` `.mkv` `.avi` `.mov` `.webm` `.wmv` `.flv` `.ts` `.mts` `.m2ts` `.mpg` `.mpeg` `.3gp` `.ogv`.
   Formats Windows can't play, such as FLV, show still frames in Trim instead of playback.
 - **Encoder:** NVENC when the graphics card supports it, otherwise x264.
-- **Result over 10 MB:** NVENC can overshoot on long videos. Set the environment variable
-  `BORNCOMPRESS_ENCODER=x264` and compress again.
+- **Result over the limit:** NVENC can overshoot on long videos, past 10 MB in ~9MB mode or past
+  20 MB in ~19MB mode. Set the environment variable `BORNCOMPRESS_ENCODER=x264` and compress again.
 
 Encoding a 20-second 1080p clip on a Ryzen 5 5600 with a GTX 1650:
 
@@ -172,7 +183,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 ### Release
 
 1. Set the version in `native/Cargo.toml`.
-2. Push a matching tag, such as `v1.4.4`.
+2. Push a matching tag, such as `v1.5.0`.
 
 The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
 the `latest.json` file that the app's update check reads.

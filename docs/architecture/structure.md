@@ -37,30 +37,30 @@ Read with:
 
 ```text
 native/
-├── Cargo.toml                       # workspace version 1.4.4, release profile (thin LTO, strip)
+├── Cargo.toml                       # workspace version 1.5.0, release profile (thin LTO, strip)
 ├── package.ps1                      # cargo build --release + lean dist\
 └── crates/
     ├── core/                        # borncompress-core (library)
     │   ├── src/lib.rs
-    │   │   ├── constants / Encoder / TrimRange / CoreError
+    │   │   ├── constants / TargetSize / Encoder / TrimRange / CoreError
     │   │   ├── calculate_video_bitrate, format_duration
     │   │   ├── parse_ffmpeg_time, parse_duration_line
     │   │   ├── find_ffmpeg / find_ffmpeg_beside / probe_binary
     │   │   ├── get_video_duration (ffmpeg -i metadata, no ffprobe)
     │   │   ├── detect_h264_encoder(_with) + cache + NVENC probe
     │   │   ├── build_ffmpeg_command(..., trim) -> CommandPlan
-    │   │   ├── should_copy_source, copy_or_remux, remove_partial_output
+    │   │   ├── should_copy_source, default_output_path, copy_or_remux, remove_partial_output
     │   │   ├── CancelFlag, run_ffmpeg, extract_frame
     │   │   └── env_flag (BORNCOMPRESS_* with legacy BORNCODE_* fallback)
     │   ├── src/update.rs            # GitHub latest-release check, latest.json, WinHTTP download, SHA-256, msiexec
     │   └── tests/                   # cases.jsonl (43 parser cases), runner.rs, bin/fake_ffmpeg.rs
     ├── gui/                         # borncompress-gui -> BornCompress.exe
     │   ├── build.rs                 # self-contained runtime + rc.exe icon/version from CARGO_PKG_VERSION
-    │   └── src/main.rs              # CompressApp, update states, workers, pickers, dialogs
+    │   └── src/main.rs              # CompressApp, Output size selector, update states, workers, pickers, dialogs
     │   ├── src/trim.rs              # TrimState, timeline geometry, Trim view
     │   └── src/player.rs            # MediaPlayer frame server -> D3D11 swap chain
     ├── cli/                         # borncompress-cli -> BornCompress-cli.exe
-    │   └── src/main.rs              # args (--fast/--yes/--help/--version), console prompt, exit codes
+    │   └── src/main.rs              # args (--fast/--yes/--19mb/--help/--version), console prompt, exit codes
     └── bench/                       # borncompress-bench -> encode-bench.exe
         └── src/main.rs              # x264/NVENC/copy benchmark -> bench/RESULTS.md
 ```

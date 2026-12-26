@@ -1,102 +1,165 @@
-# Design System: BornCode Compress
+# BornCompress — Design System
 
-This document records the UI design of **BornCode Compress (~9MB)**. The brand itself comes from the
-BornCode brand kit (`borncode-logo/DESIGN.md`); this file covers how that brand is applied in this
-desktop app.
+This document records the UI design of **BornCompress** (v1.4.0), a native Windows 11 WinUI 3 app.
+The brand kit in `assets/brand/` supplies the logo, icons and banner; this file covers how the brand
+is applied inside the app and installer.
 
 Source of truth in code:
 
 | What | Where |
 | --- | --- |
-| Colour and font tokens | `app.py` (`BRAND_*`, `ui_font`) |
-| Shared widgets | `app.py` (`brand_button`, `brand_entry`, `apply_brand_icon`) |
-| Logo and icon | `assets/brand/borncode-video-horizontal.png`, `assets/brand/borncode-video.ico` |
-| Main window | `app.py` (`App`) |
-| Progress window | `app.py` (`show_compress_progress`) |
+| Design tokens | WinUI theme resources via `ThemeBrush`, `FontWeight`; brand colour lives in brand art |
+| Shared row/feedback helpers | `native/crates/gui/src/main.rs` (`file_row`, `error_view`, `update_banner`) |
+| App icon / window icon | `assets/brand/borncompress.ico` (embedded by `native/crates/gui/build.rs`) |
+| Main window | `native/crates/gui/src/main.rs` (`CompressApp`) |
+| Trim screen | `native/crates/gui/src/trim.rs` (`TrimState::view`), playback in `player.rs` |
+| Confirmation dialog | `ContentDialog` in `CompressApp::view` |
+| Installer screens | `installer/Ui.wxs`; artwork `installer/assets/hero.bmp`, made by `installer/make-art.ps1` |
 | Context menu | `shell_extension/CompressVideoExtension.cpp`, `AppxManifest.xml` |
 
 ---
 
-## 1. Principles
+## 1. Direction
 
-- **Soft glass:** light blue/white surfaces, thin cool borders, no heavy shadows.
-- **One accent:** BornCode blue `#2D4799`; white content cards on `#F5F8FC`.
-- **Readable first:** ink `#16213E` on white or surface; sky blue is never body text.
-- **Quiet motion:** none in the app; the progress bar is the only moving element.
+A small, single-purpose Windows 11 utility that looks like it shipped with the OS: one window,
+Fluent controls, Mica surface, Windows light/dark theme. The BornCompress identity lives in the
+app icon, the installer art and the brand mark/wordmark, not in painted cards or decorative chrome.
 
-## 2. Colour
+Rules that keep it out of the "generated template" look:
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| `BRAND_BLUE` | `#2D4799` | Primary buttons, progress bar, focus |
-| `BRAND_BLUE_LIGHT` | `#4067BA` | Button hover |
-| `BRAND_SKY` | `#6FA3E0` | Brand highlight (logo only) |
-| `BRAND_SURFACE` | `#F5F8FC` | Window and header background |
-| `BRAND_SURFACE_2` | `#D9E2EE` | Card border, progress trough |
-| `BRAND_INK` | `#16213E` | Headings and primary text |
-| `BRAND_MUTED` | `#3B4C86` | Labels, status, secondary text |
-| `BRAND_WHITE` | `#FFFFFF` | Content card |
+- No painted surfaces or cards around groups; the Mica surface is the background.
+- One accent (the system Accent button style) used only for the current primary action.
+- No taglines, helper paragraphs, or subtitles repeating the control labels.
+- No decorative icons, status dots, badges, or entrance animations.
+- Every state lives in the same window and replaces the content in place.
+- Real product data only (trim range, duration, version availability, download percent).
 
-Contrast: `#2D4799` on `#F5F8FC` = 7.97:1; `#16213E` on `#F5F8FC` = 14.92:1; white on `#2D4799` =
-8.49:1. Sky blue is not used for text.
+---
+
+## 2. Colour and Theme
+
+| Role | Token / mechanism |
+| --- | --- |
+| Window surface | `WindowVisuals::backdrop(SystemBackdrop::Mica)` with a transparent root border |
+| Drag-over feedback | Root `Border.background(ThemeBrush::CardBackground)` |
+| Primary text | `ThemeBrush::PrimaryText` (WinUI default foreground) |
+| Secondary text | Primary text at `opacity(0.72)`; adapts to light/dark |
+| Primary action | `ButtonStyle::Accent` (follows the Windows accent and theme states) |
+| Secondary action | Default WinUI `Button` |
+| Quiet action (`Later`, `Reset`, `Compress another`) | `ButtonStyle::Subtle` |
+| Errors | WinUI `InfoBar`, `InfoBarSeverity::Error` |
+| Progress | WinUI `ProgressBar` default accent, determinate or indeterminate |
+| Trim bar | `CardBackground` + `CardStroke`, 8 px radius; track is `PrimaryText` at 12% |
+| Trim selection | `Accent` fill at 30%, 2 px `Accent` top/bottom edges, Accent handles; playhead `PrimaryText` |
+| Brand colours (`#182232` / `#245281` / light-blue mark) | Brand assets, installer BMPs and window/installer icons only; never hardcoded in app controls |
+
+`BORNCOMPRESS_THEME=light|dark` is a hidden QA override for screenshots; normal runs use
+`WindowTheme::System`. Legacy `BORNCODE_THEME` still works.
+
+---
 
 ## 3. Typography
 
-| Role | Font | Size / weight |
-| --- | --- | --- |
-| UI text | Noto Sans Thai → Leelawadee UI → Segoe UI | 9-10 pt |
-| Headings / buttons | same stack | 10-12 pt bold |
-| Wordmark | Comfortaa (rendered in the logo PNG) | — |
-
-`ui_font()` picks the first installed family, so Thai and Latin both render.
-
-## 4. Layout
-
-- Window: `520x500`, fixed size, `#F5F8FC` background.
-- Header: horizontal BornCode logo (~260 px wide), tagline in muted blue.
-- Content: one white card with a 1 px `#D9E2EE` border, 20 px outer padding, 16 px inner padding.
-- Rows: label → readonly path field → secondary button; the primary action spans the card width.
-- Progress window: `380x150`, thin border, blue determinate/indeterminate bar, percent label.
-
-## 5. Components
-
-| Component | Treatment |
+| Role | Style |
 | --- | --- |
-| Primary button | Solid `#2D4799`, white bold text, flat, 10 px vertical padding, hover `#4067BA` |
-| Secondary button | White fill, blue text, 1 px border, hover `#DCEBFB` |
-| Path field | Readonly white entry, 1 px `#D9E2EE` focus border, 9 pt |
-| Fast mode toggle | Checkbox, `#3B4C86` label, white select colour |
-| Status label | 10 pt bold, `#3B4C86` |
-| Progress bar | `clam` ttk theme, `#2D4799` bar on `#D9E2EE` trough |
-| Dialog | Native Tk messagebox; titles prefixed `BornCode •` |
-| Context menu | Native Windows 11 `IExplorerCommand`, titled `Compress to ~9MB` |
+| UI text | System font (Segoe UI Variable, Windows Thai fallback) |
+| Section labels (`Video`, `Save to`, `Trim`) | 12 px, 72% opacity |
+| File names / row titles | 16 px semibold, character-ellipsis + full-path tooltip |
+| Working / done / empty / trim headings | 18–34 px semibold |
+| Trim times (`0:39.5`, `10.0 s`, `0:49.5`) | 14 px; selected duration semibold |
+| Details text | 12 px, 72% opacity, selectable, wrapped |
 
-## 6. Icons
+The BornCompress wordmark stays inside the brand PNG/SVG assets.
 
-- `assets/brand/borncode-video.ico` — multi-size app/window/installer icon; the play mark is
-  integrated into the layered logo mark.
-- `shell_extension/Assets/Square44x44Logo.png` and `Square150x150Logo.png` — MSIX package logos.
-- The Explorer command returns the installed `app.exe` for its menu icon.
+---
 
-## 7. Motion
+## 4. Layout and States
 
-None. The only animated element is the indeterminate progress bar before the first FFmpeg
-timestamp arrives; it switches to determinate.
+- **Window**: `460 × 384` for the main states, `800 × 640` for Trim (minimum `520 × 420`); height grows for an error
+  InfoBar (+132), an update banner (+88 / +108 while downloading); resizable, minimum `380 × 300`.
+- **Root**: 24 px side padding, 20 px top/bottom padding, wrapped in a vertical `ScrollViewer`
+  (`Auto` scrollbar, horizontal disabled) for large text/DPI safety.
+- **Empty**: centered with 44 px top margin: `Drop a video here` (18 px semibold) and Accent
+  `Choose video`. No card. Dropping a file anywhere on the window selects it.
+- **Selected (idle)**: rows for `Video`, `Save to`, `Trim` (`Full video` or `0:02.0 to 0:06.0` +
+  `4.0 s`, button `Trim`), checkbox `Fast mode (720p, 30 fps)`, full-width Accent
+  `Compress to ~9MB`. Each row has a semibold title, secondary size/folder line, right-aligned
+  `Change` / `Trim` button with distinct automation names.
+- **Trim**: command row (`Cancel` left, `Trim` centred, `Reset` Subtle + `Apply` Accent right), the
+  video letterboxed on Mica and filling the window, one bar with Play/Pause, the track and
+  Mute/Unmute, then start time, selected duration and end time. Handles (16 px) sit outside the
+  selection and snap to 0.1 s; pressing the track moves the playhead inside the selection. Playback
+  stops at the end handle and returns to the start handle. A `ProgressRing` covers the video while
+  it opens. Videos Windows can't play show FFmpeg still frames with Play and Mute disabled.
+- **Working**: `Compressing` (20 px semibold), output file name, percent (32 px semibold),
+  `ProgressBar` (indeterminate until the first timestamp), right-aligned `Cancel` / `Cancelling…`.
+- **Done**: output file name, size (34 px semibold), `Open video` (Accent) + `Show in folder`,
+  and `Compress another` (Subtle).
+- **Long-video confirmation**: `ContentDialog` over the selected state:
+  `Compress a {duration} video?` / `Output may look softer.` / `Compress` + `Cancel` (default
+  `Cancel`).
+- **Error**: InfoBar at the top of the current state; raw stderr in a collapsed `Details`
+  Expander (selectable). Closing the InfoBar dismisses it.
+- **Update banner** (launch check only, shown in idle/done): `Version X.Y.Z is available` with
+  `Install update` + `Later`; while downloading `Downloading update… NN%` + progress bar; failures
+  show an InfoBar `Couldn't install the update` with `Details`.
 
-## 8. Accessibility
+---
 
-- Text meets WCAG AA on the surface and white card.
-- Primary action has a 44 px-class hit area; secondary buttons have visible borders.
-- The long-video warning is a native Yes/No dialog with a direct question.
+### Installer
 
-## 9. Screenshots
+Every page is the navy hero with the logo (`#182232` to `#245281`), one title, at most one short line,
+and its buttons at the bottom right. There is no license, folder or feature page. The hero ends where
+the text begins, so text never sits on artwork.
+
+---
+
+## 5. Copy Rules (No Botsplaining)
+
+- Labels name controls or actions; no subtitles repeating them.
+- No idle status line; no success dialogs; the Done state is the result.
+- No explanation of internals the user did not ask for (copy vs re-encode, bitrate formulas).
+- Errors state what happened + one next step; raw output stays under `Details`.
+- Trim copy is data only (`0:39.5`, `10.0 s`).
+- Update copy is status + action (`Version 2.0.0 is available`, `Install update`, `Later`).
+
+Removed from the earlier builds: the old tagline, `Status: Ready`, prefix `Status:`, `BornCode •`
+dialog titles, success/`Copied without re-encoding.` message boxes, the missing-file dialog, raw
+stderr modals, and middle-dot punctuation.
+
+See `docs/reference/ui-strings.md` for the full string table.
+
+---
+
+## 6. Motion and Accessibility
+
+- Motion is limited to built-in `ProgressBar` animation and XAML control states.
+- Keyboard: `Choose video` takes initial focus; Tab reaches `Change`, `Trim`, fast mode and the
+  primary action; on a trim handle Left/Right move 0.1 s (Shift: 1 s), Home/End jump to the limits and Space plays; `ContentDialog` traps focus and
+  closes on Escape.
+- Accessible names: `Change` buttons carry distinct automation names (`Change video`,
+  `Change save location`, `Trim video`); progress exposes busy state/percent; trim handles are named
+  `Trim start, 0:39.5` / `Trim end, 0:49.5`; file names have full-path tooltips.
+- Drop is never the only path; `Choose video` is always available.
+- Light and dark both use WinUI theme brushes for contrast.
+
+---
+
+## 7. Screenshots
 
 | Shot | File |
 | --- | --- |
-| Main window | `docs/demo/main-window.png` |
-| Progress | `docs/demo/progress.png` |
-| Long-video warning | `docs/demo/long-video-warning.png` |
-| Success | `docs/demo/success.png` |
-| CLI | `docs/demo/cli.png` |
-| Right-click (video) | `docs/demo/context-menu-video.png` |
-| Right-click (text file) | `docs/demo/context-menu-non-video.png` |
+| Installer: install, progress, done | `docs/demo/installer-welcome.png`, `installer-progress.png`, `installer-done.png` |
+| Installer: maintenance, app in use, removed | `docs/demo/installer-maintenance.png`, `installer-in-use.png`, `installer-removed.png` |
+| Installer: confirm cancel, cancelled, failed | `docs/demo/installer-cancel-confirm.png`, `installer-cancelled.png`, `installer-failed.png` |
+| App: empty, selected, trimmed | `docs/demo/app-empty.png`, `app-selected.png`, `app-trimmed.png` |
+| Trim | `docs/demo/app-trim.png` |
+| Compressing, done | `docs/demo/app-progress.png`, `app-done.png` |
+| Long video, too long, unreadable | `docs/demo/app-long.png`, `app-too-long.png`, `app-error.png` |
+| Update available, downloading | `docs/demo/app-update.png`, `app-update-download.png` |
+| Light theme | `docs/demo/app-trim-light.png`, `app-trimmed-light.png` |
+| Context menu (video) | `docs/demo/context-menu-video.png` |
+| Context menu (text file) | `docs/demo/context-menu-non-video.png` |
+
+Design QA (unslop pass): no cards, no icon tiles, no tracked caps, no middle-dot meta, no filler
+captions, no status dots. A single accent action per state.

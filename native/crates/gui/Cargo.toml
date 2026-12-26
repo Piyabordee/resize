@@ -1,0 +1,36 @@
+[package]
+name = "borncompress-gui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "BornCompress"
+path = "src/main.rs"
+
+[dependencies]
+borncompress-core = { path = "../core" }
+windows-reactor = "=0.101.0"
+windows-pickers = { version = "=0.101.0", default-features = false, features = ["reactor"] }
+windows = { version = "=0.101.0", features = [
+    "Foundation",
+    "Graphics_DirectX_Direct3D11",
+    "Media_Core",
+    "Media_Playback",
+    "Storage",
+    "Storage_Streams",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_System_WinRT_Direct3D11",
+] }
+windows-sys = { version = "=0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+windows-reactor-setup = "=0.101.0"

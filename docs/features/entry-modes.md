@@ -1,152 +1,138 @@
 # Entry Modes
 
-> Three ways users can invoke the application: GUI, CLI, and right-click context menu.
+> How users invoke the app: the WinUI 3 window (with trim), the console CLI, the right-click context menu, and the launch-only update check.
 
 ---
 
 ## Overview
 
-The application supports three distinct entry paths, all leading to the same compression workflow. Each mode has different initialization, window setup, and output behavior, but shares the same core logic (bitrate calculation + FFmpeg execution).
+GUI and CLI both use `borncompress-core`. The GUI is a single window whose content changes with
+state (Idle / Trim / Working / Done). The right-click menu launches `BornCompress.exe <path>`,
+which prefills the file and opens the Trim screen. Auto-update runs once when the GUI opens.
 
 ## Context Snapshot
 
-- Mode selection happens in `__main__` based on `sys.argv`
-- GUI mode: full Tkinter window with file pickers
-- CLI mode: standalone progress window + console output
-- Context menu: invokes CLI mode with the right-clicked file path
-- All modes use the same `get_ffmpeg_path()` and `compress_once()` functions
+- `BornCompress.exe` (window subsystem) is the GUI; `BornCompress-cli.exe` (console subsystem) is the CLI
+- `BornCompress.exe <path> [--fast]` - GUI pre-filled on the Trim screen (used by Explorer)
+- `BornCompress-cli.exe <path> [--fast] [--yes] [--help] [--version]`
+- Env: `BORNCOMPRESS_ENCODER=nvenc|x264`, `BORNCOMPRESS_FAST=1` (legacy `BORNCODE_*` still accepted)
+- Closing the window or pressing `Cancel` stops FFmpeg and deletes the partial output
 
 ## When to Read This
 
-### Trigger
-
-- Adding a new entry mode or modifying existing ones
-- Changing how the app is invoked (new CLI flags, new shortcuts)
-- Debugging startup or argument parsing issues
-- Working on context menu or drag-drop integration
+- Adding a new entry mode or changing arguments
+- Working on context menu, drag-drop, trim or update behaviour
 
 ### Read With
 
-- `docs/architecture/structure.md` [[docs/architecture/structure]] — overall code structure and threading model
-- `docs/integrations/shell-extension.md` [[docs/integrations/shell-extension]] — how the context menu is registered
-- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]] — what happens after entry
+- `docs/architecture/structure.md` [[docs/architecture/structure]]
+- `docs/integrations/shell-extension.md` [[docs/integrations/shell-extension]]
+- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]]
 
 ## Mode 1: GUI Application
 
-**Triggered by:** running `python app.py` with no arguments (or double-clicking the executable)
-
-**Entry point:** the `__main__` block → `root = tk.Tk()` → `App(root)` → `root.mainloop()`
+**Triggered by:** running `BornCompress.exe` with no arguments, Start Menu shortcut, or dropping a file onto the exe.
 
 **Flow:**
-1. Create Tkinter root window (520x540 pixels)
-2. `App.__init__()` calls `get_ffmpeg_path()` - shows error if not found
-3. User selects input file via file dialog → output path auto-generated
-4. Optional: tick **Fast mode (720p · 30 fps)**
-5. Click "Compress to ~9MB" → `App.run()` starts
-6. Files under 9.5 MB are copied/remuxed without re-encoding
-7. Otherwise the encoder is auto-selected (NVENC, else x264 `faster`)
-8. If the video is longer than 5 minutes, `confirm_long_video()` asks first
-9. Progress popup appears as `tk.Toplevel` (child of main window)
-10. On completion: message box with file path and size
+1. `CompressApp::create` finds `ffmpeg.exe` (`find_ffmpeg`); if absent, shows `FFmpeg is missing`.
+2. A background thread checks GitHub Releases once (see Auto-update).
+3. If a path argument was passed: prefill input, default output, fast mode from `--fast`/env, and open the Trim screen.
+4. Empty state: `Choose video` (native Open dialog with the video filter) or drop a file anywhere in the window.
+5. Selecting a file fills `Video`, `Save to` (`{stem}_compressed_9mb.mp4` next to source), `Trim` (`Full video` by default), `Fast mode`, and `Compress to ~9MB`. Picking another file clears the trim.
+6. **Trim** opens the Trim screen: video playback, a track with start/end handles (0.1 s steps) and playhead, `Apply` / `Cancel` / `Reset`. Apply stores the range and returns to the selected state; the row shows e.g. `0:02.0 to 0:06.0` / `4.0 s`.
+7. `Compress to ~9MB` probes, builds the plan (with `-ss`/`-t` when trimmed), copies/remuxes untrimmed small files, or starts FFmpeg.
+8. Over 5 minutes of the **selected clip**: `ContentDialog` asks first; `Cancel` returns to the form.
+9. Working: indeterminate → percentage + bar, `Cancel` / `Cancelling…`.
+10. Done: filename, size, `Open video` (ShellExecuteW), `Show in folder`, `Compress another`.
+11. Errors show an `InfoBar` + collapsed `Details`.
 
-**Key files:** `app.py` (`App`, `brand_button`, `show_compress_progress`)
+**Key files:** `native/crates/gui/src/main.rs`, `native/crates/core/src/lib.rs`
 
-## Mode 2: CLI / Drag-Drop
+## Mode 2: CLI
 
-**Triggered by:** `python app.py "path/to/video.mp4"` (or dragging a file onto the executable). Add `--fast` for 720p / 30 fps.
+**Triggered by:** `BornCompress-cli.exe <path> [--fast] [--yes]`.
 
-**Entry point:** `__main__` block → `cli_entry(path, fast_mode)`
+1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.4.0`.
+2. Find FFmpeg; missing → `FFmpeg not found`, exit 1.
+3. Default output `{stem}_compressed_9mb.mp4` next to the input.
+4. Full-length file ≤ 9.5 MiB and copy/remux succeeds → `OK (copied, no re-encode): …`, exit 0.
+5. Probe duration, detect encoder, build command (`trim = None`); too long/invalid → `ERR: …`, exit 2.
+6. Low bitrate (< 64 kbps) → `[Warning] Very low video bitrate: … kbps`.
+7. Over 5 minutes: `--yes` skips; terminal prompts `[y/N]`; non-interactive without `--yes` prints
+   `Video is … long; pass --yes to compress it without prompting.` and exits 1.
+8. Print `Encoder: NVENC` / `Encoder: x264` (+ ` (fast 720p/30)`).
+9. Success `OK: {path} ({size_mb:.2} MB)` exit 0; failure `ERR: …` exit 2.
 
-**Flow:**
-1. Get FFmpeg path - print error and exit(1) if not found
-2. Auto-generate output path: `{input_name}_compressed_9mb.mp4` in same directory
-3. If the source is under 9.5 MB, copy/remux it and exit(0) with `OK (copied, no re-encode)`
-4. Detect the encoder: NVENC if a test encode succeeds, else x264 `faster`
-5. Calculate bitrate and build the FFmpeg command (optionally 720p/30)
-6. If the video is longer than 5 minutes, ask Yes/No; No exits with code 1
-7. Create standalone `tk.Tk()` progress window (not Toplevel)
-8. Run FFmpeg in background thread with Rust progress parsing
-9. On success: print `OK: {output_path} ({size_mb:.2f} MB)` → dialog → exit(0)
-10. On cancel: stop FFmpeg, delete the unfinished output, print "Compression cancelled" → exit(1)
-11. On error: print `ERR: {error}` → exit(2)
+Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs or message boxes.
 
-**Key difference from GUI mode:** This mode creates its own `tk.Tk()` root instead of a child
-`tk.Toplevel`; both modes share `show_compress_progress()` and `parse_ffmpeg_time()`.
-
-**Key files:** `app.py` (`cli_entry`, `copy_or_remux`, `detect_h264_encoder`)
+**Key files:** `native/crates/cli/src/main.rs`
 
 ## Mode 3: Right-Click Context Menu
 
-**Triggered by:** right-clicking a video file in Windows Explorer → "Compress to ~9MB"
+**Modern Windows 11 menu (MSIX shell extension):**
+1. `shell_extension/build_msix.ps1` builds the C++ `IExplorerCommand` DLL and a signed MSIX sparse package.
+2. `AppxManifest.xml` lists only video extensions (no `*`); `GetState()` hides the command unless every selected item is a video.
+3. On click, `FindAppExe()` reads `HKCU\Software\BornCompress\InstallDir` (written by the MSI), falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
 
-**Mechanism:**
-1. The Inno Setup installer writes video-only registry keys under
-   `HKEY_LOCAL_MACHINE\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB`
-2. The registry command invokes `app.exe "%1"` where `%1` is the right-clicked file path
-3. This passes through to CLI mode (`cli_entry(sys.argv[1])`), including the 5-minute warning
+**Legacy menu (per-user MSI):**
+- `installer/BornCompress.wxs` writes `HKCU\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB`
+  with command `"[INSTALLDIR]BornCompress.exe" "%1"` and removes the old `*`/`CompressVideo` keys on install.
 
-**Alternative (Windows 11):** The C++ COM shell extension (`shell_extension/`) adds the same menu
-item directly to the modern Windows 11 context menu. The MSIX manifest lists only video
-extensions (no `*`), and `GetState()` hides the command for any non-video selection. See
-[[docs/integrations/shell-extension]] for details.
+**Key files:** `shell_extension/CompressVideoExtension.cpp`, `shell_extension/AppxManifest.xml`, `installer/BornCompress.wxs`
 
-**Key files:** `setup_compress9mb.iss` (registry keys), `shell_extension/CompressVideoExtension.cpp` (COM DLL)
+## Auto-update (launch only)
 
-## Entry Point Code
-
-```python
-# app.py __main__
-if __name__ == "__main__":
-    if len(sys.argv) >= 2:
-        cli_entry(sys.argv[1])     # CLI mode
-    else:
-        root = tk.Tk()
-        App(root)
-        root.mainloop()            # GUI mode
-```
+- Triggered once in `CompressApp::create`; never polled periodically and not run by the CLI.
+- Request: `GET https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
+  with `User-Agent: BornCompress/1.4.0`, then the release asset `latest.json`.
+- If the manifest `version` is newer than `CARGO_PKG_VERSION`: banner `Version X.Y.Z is available`
+  with `Install update` and `Later`.
+- `Install update` downloads `msi_url` via WinHTTP to `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`,
+  verifies size + SHA-256 against `latest.json`, then runs `msiexec /i <msi> /passive /norestart`
+  and closes the window.
+- Offline, rate-limited, draft/prerelease, or no manifest: silently ignored.
+- `BORNCOMPRESS_UPDATE_FEED` overrides the release API URL for QA/testing.
 
 ## File Selection
 
-### GUI Mode
-- `pick_in()`: file dialog with video filter (`*.mp4;*.mkv;*.avi;*.mov;*.webm`)
-- Auto-generates output filename: `{original_name}_compressed_9mb.mp4` in same directory
-- `pick_out()`: save dialog to customize output location
+### GUI
+- Input filter: `*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.wmv;*.flv;*.ts;*.mts;*.m2ts;*.mpg;*.mpeg;*.3gp;*.ogv` plus All files.
+- Output naming: `{stem}_compressed_9mb.mp4` in the input folder; Save dialog normalizes the extension to `.mp4`.
+- Drag-drop accepts the first dropped file; ignored while not Idle.
 
-### CLI Mode
-- Input file comes from `sys.argv[1]`
-- Output auto-generated: `{original_name}_compressed_9mb.mp4` in same directory
-- No file dialog shown
+### CLI / context menu
+- Any path FFmpeg can read; output is always `{stem}_compressed_9mb.mp4` next to the input.
 
 ## Supported Video Formats
 
-The GUI file picker offers the five common containers:
-
 | Format | Extension |
 |--------|-----------|
-| MPEG-4 | `.mp4` |
+| MPEG-4 | `.mp4` `.m4v` |
 | Matroska | `.mkv` |
 | AVI | `.avi` |
 | QuickTime | `.mov` |
 | WebM | `.webm` |
+| Others | `.wmv` `.flv` `.ts` `.mts` `.m2ts` `.mpg` `.mpeg` `.3gp` `.ogv` |
 
-The Windows 11 right-click menu additionally appears for `.m4v`, `.wmv`, `.flv`, `.ts`, `.mts`,
-`.m2ts`, `.mpg`, `.mpeg`, `.3gp`, and `.ogv`. CLI mode accepts any path FFmpeg can open.
-
-Output is always `.mp4` regardless of input format.
+Output is always `.mp4`.
 
 ## Troubleshooting
 
-### App crash on drag-drop
+### "FFmpeg is missing"
 
-| Cause | Solution |
-|-------|----------|
-| Unicode characters in path (Thai, Chinese) | Ensure the system locale supports UTF-8 |
-| Spaces in file path | The file path should be quoted; check if Windows passes quotes correctly |
+Place `ffmpeg.exe` beside `BornCompress.exe` (the MSI installs it) or make it available on `PATH`.
+See [[docs/integrations/ffmpeg]].
+
+### Update banner never appears
+
+Check the repo has a non-draft, non-prerelease GitHub Release newer than the app version with a
+`latest.json` asset (or an `.msi` asset as fallback). The release workflow creates both.
 
 ### Context menu not appearing
 
-See [[docs/integrations/shell-extension]] for full troubleshooting steps. Common causes: missing admin rights during install, Windows Defender blocking, or Explorer needing restart.
+See [[docs/integrations/shell-extension]]. Common causes: MSIX not installed/trusted, Explorer
+needs a restart, or the old HKLM key from the legacy installer needs admin removal.
 
 ---
 
-Related: [[docs/architecture/structure]] | [[docs/features/compression-workflow]] | [[docs/integrations/shell-extension]] | [[docs/integrations/ffmpeg]]
+Related: [[docs/architecture/structure]] | [[docs/features/compression-workflow]] | [[docs/integrations/shell-extension]]

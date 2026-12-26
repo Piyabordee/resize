@@ -6,119 +6,110 @@
 
 ## Overview
 
-The shell extension adds "Compress to ~9MB" to the Windows Explorer right-click context menu. It uses the `IExplorerCommand` COM interface to integrate with the Windows 11 modern context menu (the one with icons and sections). The extension is built as a C++ DLL and packaged as an MSIX app.
+The extension adds `Compress to ~9MB` to the Windows 11 modern Explorer context menu via
+`IExplorerCommand`, packaged as an MSIX sparse package. The per-user MSI separately writes a
+legacy HKCU video-only menu key, so both menu generations are covered.
 
 ## Context Snapshot
 
-- Only applies to Windows 11 (modern context menu)
-- **Video files only** — the manifest lists video extensions and the DLL re-checks the selected path
-- Built with Visual Studio 2019 BuildTools
-- Uses COM `IExplorerCommand` interface (not the legacy registry-based context menu)
-- MSIX packaging requires self-signed certificate
-- Legacy context menu (video-only) is also available via Inno Setup registry keys (see [[docs/build/build-and-release]])
+- Only for Windows 11 modern menu; **video files only** (manifest lists video extensions; DLL rechecks)
+- Built with Visual Studio 2019 Build Tools
+- MSIX package signed with a local self-signed certificate
+- App lookup: `HKCU\Software\BornCompress\InstallDir` (written by the MSI), fallback
+  `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`
+- Runs `BornCompress.exe "<file>"`; the GUI opens the Trim screen on that path
+- Legacy menu: `HKCU\Software\Classes\SystemFileAssociations\video\shell\CompressTo9MB` from the MSI
 
 ## When to Read This
 
-### Trigger
-
-- Modifying the context menu text, icon, or behavior
-- Debugging context menu registration issues
+- Modifying the context menu text, icon or behavior
+- Debugging menu registration
 - Building or packaging the shell extension
-- Adding support for additional file types
 
-### Read With
+Read with:
 
-- `docs/build/build-and-release.md` [[docs/build/build-and-release]] — full build chain including MSIX
-- `docs/features/entry-modes.md` [[docs/features/entry-modes]] — how the context menu invokes the app
+- `docs/build/build-and-release.md` [[docs/build/build-and-release]]
+- `docs/features/entry-modes.md` [[docs/features/entry-modes]]
 
-## Setup
+## Build
 
-### Build Prerequisites
+```powershell
+# 1. Stage the app first (dist\ must exist)
+.\native\package.ps1
 
-| Tool | Purpose |
-|------|---------|
-| Visual Studio 2019 BuildTools | C++ compiler for COM DLL |
-| MakeAppx.exe | MSIX package creation |
-| SignTool.exe | MSIX signing |
-
-### Build Steps
-
-```bash
-# 1. Build the C++ DLL
-cd shell_extension
-build_cpp.bat
-
-# 2. Package and install the MSIX (also imports the certificate when needed)
-powershell -ExecutionPolicy Bypass -File build_msix.ps1 -Install -RestartExplorer
+# 2. Build and package the MSIX (optionally install for current user)
+powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install -RestartExplorer
 ```
+
+`build_cpp.bat` compiles `CompressVideoExtension.dll`; the script stages `AppxManifest.xml`, the DLL,
+package logos, and every `dist\` file except `ffmpeg.exe`, `ffprobe.exe`, `BornCompress-cli.exe`;
+generates `mapping.txt`, packs and signs the MSIX.
 
 ## Architecture
 
-### COM Server (CompressVideoExtension.cpp)
+### COM Server (`CompressVideoExtension.cpp`)
 
-- Implements `IExplorerCommand` interface
-- CLSID: `{D4A8C520-E1C2-4F3E-9B7A-4A8D6C3E5F21}`
-- Menu text: "Compress to ~9MB"
+- Implements `IExplorerCommand`; CLSID `{D4A8C520-E1C2-4F3E-9B7A-4A8D6C3E5F21}`
+- Menu text: `Compress to ~9MB`
 - `GetState()` returns `ECS_HIDDEN` unless **every** selected item has a supported video extension
-- On click: launches `app.exe` from the installed path with the selected file as argument
+- `GetIcon()` returns the installed `BornCompress.exe` path (embedded BornCompress icon)
+- Tooltip: `BornCompress: compress a video to ~9MB for Discord`
+- On click: `ShellExecuteW("open", exe, "\"<file>\"", ...)`
 
-### App Discovery
+### App Discovery (`FindAppExe`)
 
-The DLL finds `app.exe` by:
-1. Reading the install path from registry (set by Inno Setup installer)
-2. Falling back to hardcoded path: `C:\Program Files\Compress to 9MB\app.exe`
+1. `HKCU\SOFTWARE\BornCompress` → `InstallDir` (value written by the MSI, e.g.
+   `C:\Users\<user>\AppData\Local\BornCompress\`) + `BornCompress.exe`
+2. `%LOCALAPPDATA%\BornCompress\BornCompress.exe`
+3. `C:\Program Files\BornCompress\BornCompress.exe`
 
 ### Packaging (MSIX)
 
-- `AppxManifest.xml` defines the package identity, the COM surrogate server, and one
-  `desktop4:ItemType` per supported video extension — there is **no `*` item**
-- `build_msix.ps1` builds the DLL, stages the manifest/DLL/`dist/app.exe`/logos in `staging/`,
-  writes `mapping.txt`, signs the package, and can install it for the current user
-- `staging/`, the built `.dll`/`.msix`, `mapping.txt`, and certificates are git-ignored
+- `AppxManifest.xml` version `1.4.0.0`, DisplayName `BornCompress`, no `*` item type
+- Package identity/cert subject remain `DiscordVideoCompressor*` for compatibility; bump the
+  manifest `Version` for every install
+- `staging/`, `.dll`, `.msix`, `mapping.txt`, certificates are gitignored
+- `register.reg`/`unregister.reg` were removed; MSI (legacy key) + MSIX (modern menu) are the
+  supported paths
 
 ## Key Files
 
 | File | Purpose |
 |------|---------|
 | `CompressVideoExtension.cpp` | COM server implementation |
-| `exports.def` | DLL export definitions |
-| `AppxManifest.xml` | MSIX package manifest |
+| `exports.def` | DLL exports |
+| `AppxManifest.xml` | MSIX manifest (video extensions, logo, display name) |
 | `build_cpp.bat` | Compile DLL with MSVC |
-| `build_msix.ps1` | Build, stage, sign, and install the MSIX |
-| `install_msix.ps1` | Shortcut to `build_msix.ps1 -Install` |
-| `uninstall_msix.ps1` | Remove MSIX package |
-| `register.reg` | Legacy COM registration (non-MSIX) |
-| `unregister.reg` | Remove legacy COM registration |
+| `build_msix.ps1` | Build, stage, sign, optionally install MSIX |
+| `install_msix.ps1` / `uninstall_msix.ps1` | Shortcuts |
 
 ## Gotchas
 
-- **MSIX requires self-signed certificate** — `build_msix.ps1` generates one automatically, but it must be imported to Trusted Root on each machine
-- **Explorer restart needed** — after installing, restart Explorer: `taskkill /f /im explorer.exe && start explorer.exe`
-- **Admin required** — certificate import and the legacy HKLM registration need elevated privileges; installing a signed package for the current user does not
-- **Never register under `*`** — that is what made the menu appear on every file. Use the video extension list in `AppxManifest.xml` / `register.reg`, and the `GetState()` guard in the DLL
-- **Version bump for updates** — `Add-AppxPackage` refuses to replace an installed package with the same version; bump `Version` in `AppxManifest.xml` (currently `1.0.4.0`)
-- **Both mechanisms coexist** — Inno Setup writes video-only legacy keys; MSIX adds the modern menu. They do not conflict.
+- **MSIX requires a trusted self-signed certificate** — `build_msix.ps1` creates/imports one (admin needed for LocalMachine Root)
+- **Restart Explorer** after installing (`-RestartExplorer` or `taskkill /f /im explorer.exe && start explorer.exe`)
+- **Never register under `*`** — video extensions only
+- **Version bump for updates** — `Add-AppxPackage` rejects the same version; current `1.4.0.0`
+- **MSI + MSIX coexist** — MSI writes the legacy HKCU video key; MSIX adds the modern menu entry
 
 ## Troubleshooting
 
-### Context menu not appearing after install
+### Context menu not appearing
 
-1. Verify MSIX is installed: `Get-AppxPackage *Compress*`
-2. Check certificate is in Trusted Root: `certmgr.msc` → Trusted Root Certification Authorities
-3. Restart Explorer: `taskkill /f /im explorer.exe && start explorer.exe`
-4. Try legacy registration instead: merge `register.reg`
-
-### DLL not loading
-
-1. Check the DLL is signed correctly: `signtool verify /pa CompressVideoExtension.dll`
-2. Verify CLSID in registry matches `AppxManifest.xml`
-3. Check MSIX package status is "OK": `Get-AppxPackage *Compress* | fl`
+1. `Get-AppxPackage *DiscordVideoCompressor*` — is the package installed?
+2. Certificate in Trusted Root (`certmgr.msc`)
+3. Restart Explorer
+4. Ensure `BornCompress.exe` is installed (MSI) so `FindAppExe` resolves
 
 ### Menu appears on non-video files
 
-An old build registered the command under `HKEY_CLASSES_ROOT\*\shell\CompressVideo`. Delete that
-key (administrator) and install the current package/installer. The current manifest has no `*`
-item, and `GetState()` hides the command for non-video extensions.
+Delete legacy `HKEY_CLASSES_ROOT\*\shell\CompressVideo` / `CompressTo9MB` as administrator and
+reinstall the current MSI/MSIX.
+
+### Old BornCode menu entry
+
+The old Inno Setup install's HKLM key can remain. The new MSI writes the HKCU key with the same
+`SystemFileAssociations\video\shell\CompressTo9MB` path, which takes precedence; uninstall the old
+BornCode Compress entry from *Installed apps* to remove it completely.
 
 ---
 

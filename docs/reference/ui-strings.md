@@ -1,94 +1,159 @@
 # UI Strings
 
 > English UI text used by the app, the CLI, and the Windows context menu.
+> Sources of truth: `native/crates/gui/src/main.rs`, `native/crates/cli/src/main.rs`.
 
 ---
 
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCode**
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.4.0
 - Output files use `{name}_compressed_9mb.mp4`
+- Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
+  no explanation of internal copy/remux behavior
 
-## Main Window
+## Main Window (`native/crates/gui/src/main.rs`)
 
-| String | Source | Context |
+| String | Where | Context |
 | --- | --- | --- |
-| `BornCode Video Compressor (~9MB)` | `app.py` | Window title |
-| `Compress videos for Discord • Right-click on Windows 11` | `app.py` | Header tagline |
-| `Source video` | `app.py` | Input label |
-| `Choose file` | `app.py` | Input button |
-| `Output video` | `app.py` | Output label |
-| `Save location` | `app.py` | Output button |
-| `Compress to ~9MB` | `app.py` | Primary button |
-| `Fast mode (720p · 30 fps)` | `app.py` | Optional checkbox |
-| `Status: Ready` | `app.py` | Initial status |
-| `Status: Already under 10 MB — copying…` | `app.py` | Copy fast path |
-| `Status: Compressing with NVENC…` / `x264` | `app.py` | Encoder in status |
-| `Status: Compressing…` | `app.py` | While FFmpeg runs |
-| `Finished: {mb:.2f} MB` | `app.py` | Success status |
-| `Compression cancelled` | `app.py` | Cancel status |
+| `BornCompress` | `window_frame` | Window title |
+| `Drop a video here` | Empty state | Drop affordance (drop works anywhere in the window) |
+| `Choose video` | Empty state button | Opens the video picker |
+| `Video` | Selected state label | Source row |
+| `Save to` | Selected state label | Output row |
+| `Trim` | Selected state label + button | Trim row; button opens the trim screen |
+| `Full video` | Trim row title | No trim applied |
+| `{start} to {end}` | Trim row title | e.g. `0:02.0 to 0:06.0` |
+| `{seconds:.1} s` | Trim row subtitle | e.g. `4.0 s` |
+| `Change` | Row buttons | Automation names `Change video`, `Change save location`; trim button is `Trim video` |
+| `Unknown size` | Source subtitle | Metadata missing |
+| `Fast mode (720p, 30 fps)` | Checkbox | Caps resolution and fps |
+| `Compress to ~9MB` | Primary button | Starts compression |
+| `Compressing` | Working heading | |
+| `{percent}%` | Working state | Hidden until first FFmpeg timestamp |
+| `Cancel` / `Cancelling…` | Working button | Cancels FFmpeg; disabled while cancelling |
+| `{size:.2} MB` | Done state | Result size |
+| `Open video` | Done button | Shell-open output |
+| `Show in folder` | Done button | Explorer `/select` on output |
+| `Compress another` | Done button | Clears selection and returns to empty state |
 
-## Dialogs
-
-| String | Source | Context |
-| --- | --- | --- |
-| `BornCode • Incomplete information` | `app.py` | Missing file title |
-| `Please choose both a source and an output file.` | `app.py` | Missing file message |
-| `BornCode • Compression successful` | `app.py` | Success title |
-| `BornCode • Already small enough` | `app.py` | Copy fast path title |
-| `Copied without re-encoding.` | `app.py` | Copy fast path body |
-| `BornCode • FFmpeg error` | `app.py` | FFmpeg failure title |
-| `BornCode • Error` | `app.py` | Generic error title |
-| `FFmpeg/ffprobe not found` | `app.py` | Missing dependency |
-
-## Long-Video Warning
-
-| String | Source | Context |
-| --- | --- | --- |
-| `BornCode • Video over 5 minutes` | `app.py` | Warning title |
-| `This video is {duration} long (over 5 min).` | `app.py` | Body |
-| `Compression may take a while and quality may drop. Continue?` | `app.py` | Question |
-| `45 sec` / `2 min 5 sec` / `1 h 2 min` | `app.py` | `format_duration()` |
-
-## Progress Window
-
-| String | Source | Context |
-| --- | --- | --- |
-| `BornCode • Compressing…` | `app.py` | Window title |
-| `Compressing…` | `app.py` | Header |
-| `Cancel` | `app.py` | Cancel button |
-| `{percent}%` | `app.py` | Progress label |
-
-## File Dialogs
+## Trim Screen
 
 | String | Context |
 | --- | --- |
-| `Select video file` | Open dialog title |
-| `Output location` | Save dialog title |
-| `Video` / `All` / `MP4` | File-type filters |
+| `Trim` | Screen heading |
+| `{m:ss.t}` | Start time (left) and end time (right), e.g. `0:39.5` |
+| `{seconds:.1} s` | Selected duration, e.g. `10.0 s` |
+| `Apply` | Accent button; stores the range (the whole video clears it) |
+| `Cancel` | Leaves Trim without changing the selection |
+| `Reset` | Subtle button; selects the whole video again |
+| `Play` / `Pause`, `Mute` / `Unmute` | Automation names of the icon buttons |
+| `Trim start, {m:ss.t}` / `Trim end, {m:ss.t}` | Automation names of the handles |
 
-## CLI
+## Confirmation Dialog
 
 | String | Context |
 | --- | --- |
-| `FFmpeg/ffprobe not found` | Missing dependency, exit 1 |
-| `[Warning] Very low video bitrate: {v_kbps:.2f} kbps` | Low bitrate warning |
-| `Cancelled: user declined a video over 5 minutes` | Warning declined, exit 1 |
-| `OK: {out} ({mb:.2f} MB)` | Success, exit 0 |
-| `OK (copied, no re-encode): {out} ({mb:.2f} MB)` | Input already under 9.5 MB |
-| `Encoder: NVENC` / `Encoder: NVENC (fast 720p/30)` / `Encoder: x264` | Encoder line |
-| `Compression cancelled` | Cancelled in progress, exit 1 |
-| `ERR: {e}` | Failure, exit 2 |
+| `Compress a {duration} video?` | `ContentDialog` title, e.g. `Compress a 5 min 10 sec video?` (uses selected clip duration) |
+| `Output may look softer.` | Dialog body |
+| `Compress` | Primary button |
+| `Cancel` | Close button (default) |
 
-## Windows Context Menu
+## Update Banner (launch check)
+
+| String | Context |
+| --- | --- |
+| `Version {version} is available` | Newer GitHub Release found |
+| `Install update` | Button; downloads MSI, verifies SHA-256, runs msiexec and closes |
+| `Later` | Subtle button; dismisses until next launch |
+| `Downloading update… {percent}%` | Download progress |
+| `Couldn't install the update` | Error InfoBar title |
+| `Check your connection, or download the installer from GitHub.` | Error InfoBar message |
+| `Details` | Expander header for the raw error |
+
+## Errors (`InfoBar` title / message; raw details under `Details`)
+
+| Title | Message |
+| --- | --- |
+| `FFmpeg is missing` | `Reinstall BornCompress to restore it.` |
+| `Couldn't open the file picker` | `Try again.` |
+| `Couldn't read this video` | `Choose a different file.` |
+| `Video is too long for 9 MB` | `Compress a shorter clip.` |
+| `Couldn't save the output` | `Choose another save location.` |
+| `Compression failed` | `Try another video, or check Details.` |
+| `Couldn't start compression` | `Reinstall BornCompress if this keeps happening.` |
+| `Couldn't open the video` | `Use Show in folder instead.` |
+| `Couldn't open the folder` | `Open Explorer and find the file there.` |
+
+Other UI text: `Details` (Expander header), `Close` (InfoBar close).
+
+## File Dialogs (`windows-pickers`)
+
+| String | Context |
+| --- | --- |
+| `Choose video` | Open dialog title; filter `Video (*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.wmv;*.flv;*.ts;*.mts;*.m2ts;*.mpg;*.mpeg;*.3gp;*.ogv)` plus All files |
+| `Save output` | Save dialog title; filter `MP4 video (*.mp4)` plus All files; default extension `mp4` |
+
+## Drop Target
+
+| String | Context |
+| --- | --- |
+| `Compress video` | Caption shown while dragging a file over the window |
+
+## CLI (`native/crates/cli/src/main.rs`)
+
+| String | Context |
+| --- | --- |
+| `BornCompress CLI` / `Usage: BornCompress-cli <video> [--fast] [--yes]` | `--help` and missing argument |
+| `--fast` / `--yes` / `--version` | Usage help lines |
+| `BornCompress {version}` | `--version` |
+| `FFmpeg not found` | Missing dependency, exit 1 |
+| `[Warning] Very low video bitrate: {kbps:.2} kbps` | Below 64 kbps |
+| `Video is {duration} long; pass --yes to compress it without prompting.` | Over 5 minutes, non-interactive |
+| `Video is {duration} long (over 5 min). Compress anyway? [y/N]` | Terminal prompt |
+| `Cancelled: user declined a video over 5 minutes` | Declined / non-interactive, exit 1 |
+| `Encoder: NVENC` / `Encoder: NVENC (fast 720p/30)` / `Encoder: x264` | Before encoding |
+| `OK: {path} ({mb:.2} MB)` | Success, exit 0 |
+| `OK (copied, no re-encode): {path} ({mb:.2} MB)` | Untrimmed input ≤ 9.5 MiB, exit 0 |
+| `Compression cancelled` | Cancelled run, exit 1 |
+| `ERR: {error}` | Failure, exit 2 |
+
+## Windows Context Menu / Installer
 
 | String | Source | Context |
 | --- | --- | --- |
-| `Compress to ~9MB` | `shell_extension/CompressVideoExtension.cpp` | Menu item |
-| `BornCode: compress a video to ~9MB for Discord` | `shell_extension/CompressVideoExtension.cpp` | Tooltip |
-| `BornCode Compress` | `setup_compress9mb.iss`, `AppxManifest.xml` | Installed app name |
+| `Compress to ~9MB` | `shell_extension/CompressVideoExtension.cpp`, `installer/BornCompress.wxs` | Menu item |
+| `BornCompress: compress a video to ~9MB for Discord` | `shell_extension/CompressVideoExtension.cpp` | Tooltip |
+| `BornCompress` | `installer/BornCompress.wxs`, `AppxManifest.xml` | Product / app display name |
+| `BornCompress — compress videos to ~9MB for Discord` | `installer/BornCompress.wxs` | MSI summary description (metadata, not in-app copy) |
+| `Compress videos to ~9MB` | `installer/BornCompress.wxs` | Start Menu shortcut description |
+
+### Installer pages (`installer/Ui.wxs`)
+
+| String | Context |
+| --- | --- |
+| `Install BornCompress` / `Version {version}` / `Install` / `Cancel` | First page |
+| `Installing BornCompress` / `Uninstalling BornCompress` | Progress |
+| `BornCompress is ready` / `Open BornCompress` / `Close` | Installed |
+| `BornCompress is installed` / `Repair` / `Uninstall` | Maintenance |
+| `BornCompress was uninstalled` | Uninstalled |
+| `Close BornCompress to continue` / `Close and continue` / `Try again` / `Ignore` | App still running |
+| `Cancel setup?` / `Cancel setup` / `Continue` | Cancel confirmation |
+| `Setup was cancelled` / `Nothing was changed.` | Cancelled |
+| `Setup didn't finish` / `Nothing was changed. Run setup again.` | Failed |
+
+## Removed Strings (do not reintroduce)
+
+- `Compress videos for Discord • Right-click on Windows 11` (header tagline)
+- `Status: Ready`, `Status: …` prefixes, `Status: Already under 10 MB — copying…`
+- `BornCode • …` / `BornCode Compress` branding, success message boxes, `Copied without re-encoding.`
+- `Please choose both a source and an output file.`
+- Separate Tk progress window strings
+- `BornCode Video Compressor (~9MB)` / `BornCode Video Compressor`
+- `FFmpeg/ffprobe not found` (no ffprobe anymore)
+- `Fast mode (720p · 30 fps)` (middle-dot punctuation)
 
 ---
 
-Related: [[CLAUDE]] | [[docs/features/entry-modes]] | [[docs/reference/constants]] | [[README]]
+Related: [[CLAUDE]] | [[docs/features/entry-modes]] | [[docs/reference/constants]] | [[README]] | [[DESIGN]]

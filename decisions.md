@@ -5,6 +5,39 @@
 
 ---
 
+## 2026-12-27: Right-click opens the Trim screen
+
+- **Decision**: `BornCompress.exe <path>` now selects the file and opens Trim instead of starting compression. The context menu calls the same command.
+- **Why**: A right-click on a clip usually means choosing the part to keep. Trim already offers Play, Reset, Apply and Cancel; Cancel leaves the clip selected for a direct compress.
+
+## 2026-12-27: Own installer screens instead of WixUI
+
+- **Decision**: Replace `WixUI_InstallDir` with dialogs in `installer/Ui.wxs`. Installing is one click; there are no license or folder pages. Allow same-version upgrades and set `MSIFASTINSTALL=3`.
+- **Why**: The stock pages showed placeholder license text and black titles over dark artwork. MIT needs no acceptance, and the per-user folder is fixed.
+- **Impact**: `hero.bmp` replaces `banner.bmp` and `dialog.bmp`. No restore point is made during install. Files that FFmpeg cannot read are no longer copied as a finished result, even when they are small enough to skip encoding.
+
+## 2026-12-27: Real video playback and Photos-style Trim screen
+
+- **Decision**: Replace the preview frame, 9-frame filmstrip and Start/End sliders with a Trim screen modelled on the layout of Windows Photos: video, one bar with play, track with two handles and playhead, and mute. Play the source with `Windows.Media.Playback.MediaPlayer` in frame-server mode, copied into a D3D11 composition swap chain on `SwapChainPanel`.
+- **Why**: Choosing a cut needs motion and sound, not stills. `windows-reactor` has no `MediaPlayerElement`, but the system player needs no bundled runtime. Only the layout idea comes from Photos; no Microsoft code or assets are used.
+- **Impact**: New `gui/src/trim.rs` and `gui/src/player.rs`; new pinned `windows` =0.101.0 dependency. Formats without a Windows decoder (FLV, for example) fall back to FFmpeg stills with Play disabled. This replaces the filmstrip and slider parts of the 2026-12-26 entry.
+
+## 2026-12-26: BornCompress rebrand, native trim, auto-update, per-user MSI
+
+- **Decision**: Rebrand to **BornCompress** using the `assets/brand/borncompress-*` art (icon embedded in `BornCompress.exe`; MSI/MSIX logos and installer BMPs updated). Add a native WinUI 3 Trim screen (frame preview + 9-frame filmstrip + native Start/End sliders) that applies `-ss`/`-t` inside the same FFmpeg compression pass instead of making an intermediate clip. Drop FFmpeg/FFprobe dependency to a single `ffmpeg.exe` (duration is parsed from `ffmpeg -i` metadata). Add a launch-only GitHub Releases update check via WinHTTP: compare the app version with `latest` release, show an inline banner, download `BornCompress-Setup.msi`, verify SHA-256 from `latest.json`, start `msiexec /passive` and exit. Replace Inno Setup with a WiX 3.11 per-user MSI (`installer/BornCompress.wxs`) installing to `%LOCALAPPDATA%\BornCompress` with HKCU video-only menu keys, Start Menu shortcut, `RemoveFolder` cleanup, and no elevation prompt. Add `.github/workflows/release.yml` on `v*` tags that tests, stages, builds the MSI, writes `latest.json` and publishes the GitHub Release. Prune runtime locales to `en-us` and drop the unused WebView2 core DLL; stage 39 files / 152 MB, MSI 45.6 MB.
+- **Why**: The Photos-style scrubbing timeline needs a media player control that windows-reactor 0.101 does not expose; the filmstrip + preview frame + sliders give precise native trimming with the same single-pass encode as before. Trimming a 2-minute clip to 10 seconds then compresses only the 10-second clip (no 5-minute warning for short selections). Per-user MSI removes UAC friction and installs/updates cleanly without admin; keeping FFmpeg as the only bundled binary cuts ~98 MB from the package; removing ffprobe also simplifies discovery/error copy (`FFmpeg is missing`). The release workflow keeps the app and the GitHub release/update manifest in lockstep.
+- **Impact**: `TrimRange` was added to `borncompress-core` and threaded through `build_ffmpeg_command`, GUI trim state/workers, and trim tests; CLI remains untrimmed. `ffprobe.exe` is no longer copied or bundled; `get_video_duration` parses `Duration:` from ffmpeg stderr. Env vars are now `BORNCOMPRESS_ENCODER`, `BORNCOMPRESS_FAST`, `BORNCOMPRESS_THEME`, `BORNCOMPRESS_UPDATE_FEED` (legacy `BORNCODE_*` still accepted). Crate/package names and binaries renamed to `borncompress-*` / `BornCompress.exe` / `BornCompress-cli.exe`. Shell extension resolves the installed exe from `HKCU\Software\BornCompress\InstallDir` with a `%LOCALAPPDATA%\BornCompress` fallback; `register.reg`/`unregister.reg` removed. Version bumped to 1.4.0; MSIX manifest 1.4.0.0. Known limitation unchanged: NVENC can overshoot 10 MB on long low-bitrate inputs.
+
+---
+
+## 2026-12-26: Rust + WinUI 3 (windows-reactor) rewrite
+
+- **Decision**: Replace Python/Tkinter/PyInstaller with a Rust workspace: `crates/core` (logic + FFmpeg runner), `crates/gui` (`windows-reactor = 0.101.0`, WinUI 3, self-contained runtime, binary name `app.exe`), `crates/cli` (`app-cli.exe`), and `crates/bench`. The GUI is one window with an Idle → Working → Done state machine, in-place progress, inline InfoBar errors, and a ContentDialog for the over-5-minute warning. Right-click launches `app.exe <path>`, which pre-fills the file and auto-starts. App copy was cut back to remove botsplaining (tagline, status prefix, success dialogs, copy/remux explanations). The progress parser port and its 43 recorded cases moved into core tests.
+- **Why**: The Tk app could not feel native on Windows 11 and needed a Python + PyInstaller bundle; a prototype of the Rust WinUI 3 build opened its window in ~90–120 ms (first launch ~425 ms; staged `dist\app.exe` ~300–340 ms) versus Tk ~390 ms and the PyInstaller exe ~1.4 s. Keeping one language removes the PyO3 bridge and the Python test/runtime stack.
+- **Impact**: `app.py`, pytest tests, `VideoCompressor9MB.spec`, `requirements*.txt`, `pytest.ini`, the PyO3 parser crate and Python bench script were removed (bench ported to Rust). `native\package.ps1` stages `dist\` with runtime DLLs, `app.exe`, `app-cli.exe`, assets and FFmpeg; Inno Setup sources `dist\*`. MSIX manifest bumped to `1.3.0.0`. `windows-reactor` is pinned because it is a preview API. CLI over-5-minute prompt is now a console `[y/N]` prompt with `--yes` for scripts. `BORNCODE_THEME` is a hidden QA knob for light/dark screenshots. Known limitation carried over: NVENC can overshoot 10 MB on long low-bitrate inputs; `BORNCODE_ENCODER=x264` avoids it.
+
+---
+
 ## 2026-12-07: Auto NVENC, Fast mode, and copy the already-small
 
 - **Decision**: Select `h264_nvenc` when a one-frame test encode succeeds, otherwise `libx264 -preset faster`. Add an opt-in Fast mode (720p / 30 fps) in the GUI and `--fast` in the CLI. Inputs at or below 9.5 MiB are copied (MP4) or remuxed (`-c copy`) without re-encoding. Use the final BornCode logo with the play mark.

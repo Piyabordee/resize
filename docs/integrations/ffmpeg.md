@@ -1,140 +1,157 @@
 # FFmpeg Integration
 
-> How this project discovers, uses, and troubleshoots FFmpeg and FFprobe.
+> How BornCompress discovers, uses, and troubleshoots the single `ffmpeg.exe` binary.
 
 ---
 
 ## Overview
 
-FFmpeg is the core video processing engine. The application uses two binaries:
-- **ffmpeg.exe** — encodes video to target bitrate
-- **ffprobe.exe** — extracts video metadata (duration)
-
-Both are external binaries (~100 MB each), not included in the repository. The application discovers them at runtime from multiple locations.
+FFmpeg is the video engine. **Only `ffmpeg.exe` is required** — `ffprobe` was removed in 1.4.0:
+duration comes from `ffmpeg -hide_banner -i <input>` metadata output, and the same binary renders
+trim still frames (`-frames:v 1`), probes NVENC, remuxes small files, and encodes.
 
 ## Context Snapshot
 
-- FFmpeg is required — the app cannot function without it
-- Binaries are not bundled in the repository (too large, ~200 MB total)
-- Users must download separately or the Inno Setup installer bundles them
-- H.264 video codec (`libx264`) and AAC audio codec are used for Discord compatibility
+- Required binary: one `ffmpeg.exe` (~100 MB; essentials or full build)
+- Not committed; `native/package.ps1` copies repo-root `ffmpeg.exe` into `dist\`; MSI bundles it
+- Discovery: `borncompress_core::find_ffmpeg` in `native/crates/core/src/lib.rs`
+- Commands: `build_ffmpeg_command`, `copy_or_remux`, `run_ffmpeg`, `extract_frame`
 
 ## When to Read This
 
-### Trigger
-
-- Modifying FFmpeg command construction or parameters
-- Changing FFmpeg/FFprobe path discovery logic
-- Debugging FFmpeg-related errors
-- Adding new video processing features
+- Changing FFmpeg command construction, trim, frame extraction, or discovery
+- Debugging FFmpeg errors or installer size
 
 ### Read With
 
-- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]] — how FFmpeg commands are built and executed
-- `docs/reference/constants.md` [[docs/reference/constants]] — bitrate constants and parameter tuning
+- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]]
+- `docs/reference/constants.md` [[docs/reference/constants]]
 
 ## Setup
 
-### Prerequisites
-
-- FFmpeg 5.x+ for Windows (essentials build is sufficient)
-- Download from: https://ffmpeg.org/download.html#build-windows
-- Place `ffmpeg.exe` and `ffprobe.exe` in the same directory as `app.py` (or the compiled `app.exe`)
-
-### Alternative: System PATH
-
-If FFmpeg is installed system-wide (added to PATH), the app will find it automatically. Verify with:
-
-```bash
-ffmpeg -version
-ffprobe -version
-```
+- Download FFmpeg 5.x+ for Windows (an essentials build is enough)
+- Put `ffmpeg.exe` in the repo root for local builds (`native\package.ps1` copies it to `dist\`), or
+  beside `BornCompress.exe`, or make it available on `PATH`
 
 ## Path Discovery
 
-`get_ffmpeg_path()` in `app.py` (lines 10-30) uses a three-tier discovery:
+`find_ffmpeg() -> Option<PathBuf>`:
 
 | Priority | Location | Check |
 |----------|----------|-------|
-| 1 | Application directory (frozen mode) | `os.path.dirname(sys.executable)` — next to the .exe |
-| 2 | Script directory (dev mode) | `os.path.dirname(os.path.abspath(__file__))` — next to app.py |
-| 3 | System PATH | `subprocess.run(['ffmpeg', '-version'])` — available globally |
+| 1 | Directory of the running executable (`current_exe().parent()`) | `ffmpeg.exe` exists (`find_ffmpeg_beside`) |
+| 2 | System PATH | `ffmpeg -version` succeeds; returns bare `ffmpeg` |
 
-Platform awareness: on Windows it looks for `ffmpeg.exe`/`ffprobe.exe`, on other platforms for `ffmpeg`/`ffprobe`.
+`None` shows `FFmpeg is missing` in the GUI (or `FFmpeg not found`, exit 1, in the CLI).
 
-Returns `(ffmpeg_path, ffprobe_path)` on success, `(None, None)` if not found anywhere.
+## Usage
 
-## Usage in This Project
+### Duration (`get_video_duration`)
 
-### ffprobe: Video Duration
-
-```python
-cmd = [ffprobe_path, '-v', 'error', '-show_entries', 'format=duration',
-       '-of', 'default=noprint_wrappers=1:nokey=1', input_filepath]
+```text
+ffmpeg -hide_banner -i <input>
 ```
 
-- Output: a single float (seconds), e.g., `125.5`
-- Used by: `get_video_duration()` (line 32), called before every compression
+FFmpeg exits 1 (no output given) and prints stream metadata to stderr. `parse_duration_line()` reads
+the first `Duration: HH:MM:SS.ss` (returns `None` for `N/A`); the tail of stderr is used as the error
+detail if no duration is found.
 
-### ffmpeg: Video Compression
+### Encoding (x264 fallback)
 
-```python
-cmd = [ffmpeg_path,
-    '-y',                       # overwrite output
-    '-i', input_file,           # input video
-    '-c:v', 'libx264',          # H.264 codec
-    '-b:v', f'{int(v_kbps)}k',  # calculated video bitrate
-    '-preset', 'faster',       # speed/quality balance
-    '-vsync', '0',              # passthrough frame timing
-    '-c:a', 'aac',              # AAC audio
-    '-b:a', f'{int(audio_kbps)}k',  # audio bitrate
-    output_file]
+```text
+ffmpeg -y [-ss START] -i <input> [-t DURATION]
+  -c:v libx264 -preset faster -b:v <video_kbps>k
+  -vsync 0
+  -c:a aac -b:a 128k
+  <output>
 ```
 
-- Console output is captured (`capture_output=True`)
-- Windows console is hidden via `CREATE_NO_WINDOW`
-- FFmpeg progress is parsed from stdout/stderr (see [[docs/features/compression-workflow]])
+### Encoding (NVENC)
 
-### FFmpeg Output Parsing
+```text
+ffmpeg -y [-ss START] -i <input> [-t DURATION]
+  -c:v h264_nvenc -preset p1 -rc vbr -tune hq -b:v <video_kbps>k
+  -vsync 0
+  -c:a aac -b:a 128k
+  <output>
+```
 
-FFmpeg writes progress to stderr (redirected to stdout via `stderr=subprocess.STDOUT`). The regex `time=([0-9:.]+)` captures the current encoding timestamp, which is converted to seconds and compared against total duration for percentage calculation.
+- Trim: `-ss <start>` before `-i`, `-t <clip_duration>` after `-i`; bitrate and the >5-minute check
+  use `clip_duration`.
+- Fast mode (`--fast` / checkbox): replaces `-vsync 0` with
+  `-vf "scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease" -r 30`.
+
+### Copy / remux (untrimmed inputs ≤ 9.5 MiB)
+
+- `.mp4` → `std::fs::copy`
+- Other containers → `ffmpeg -y -hide_banner -loglevel error -i <input> -c copy -movflags +faststart <output>`
+- On failure the partial output is removed and normal encoding runs.
+
+### Trim frame extraction (`extract_frame`)
+
+```text
+ffmpeg -y -hide_banner -loglevel error -ss <time> -i <input>
+  -frames:v 1 -vf <filter> -q:v 4 <frame.jpg>
+```
+
+- Used only when Windows can't play the source; otherwise the Trim screen plays the file itself.
+- Filter: `scale=960:540:force_original_aspect_ratio=decrease`
+- Extracted into `%TEMP%\borncompress-trim-<pid>-<session>\`; cleaned on leave/Drop.
+
+### Progress parsing
+
+- Child processes use `CREATE_NO_WINDOW`; stdin null, stderr piped.
+- FFmpeg separates progress updates with `\r` and log lines with `\n`; `run_ffmpeg` reads with
+  `read_until(b'\r')` and splits each chunk on `\n`.
+- `parse_ffmpeg_time` converts `time=HH:MM:SS.ms` to seconds; the 43 recorded cases are in
+  `native/crates/core/tests/cases.jsonl`.
+- Last 8 KiB of stderr is kept as `details` (GUI `Details` / CLI `ERR:`).
+- A watcher thread kills the child when `CancelFlag` is set; partial output is removed.
+
+### NVENC probe
+
+One 256×144 frame through `h264_nvenc` with a 15-second timeout; success selects NVENC, any failure
+or timeout falls back to x264. Cached per FFmpeg path. Override: `BORNCOMPRESS_ENCODER=nvenc|x264`
+(legacy `BORNCODE_ENCODER` accepted).
 
 ## Configuration
 
-| Parameter | Default | Purpose | When to change |
-|-----------|---------|---------|----------------|
-| `-c:v` | `libx264` | Video codec | Only for Discord compatibility testing with H.265 |
-| `-preset` | `faster` | Speed/quality tradeoff | `ultrafast` for faster encoding, `veryslow` for smaller files |
-| `-vsync` | `0` | Frame timing mode | Keep as passthrough |
-| `-c:a` | `aac` | Audio codec | MP4 container prefers AAC; changing may break compatibility |
-| `-b:a` | `128k` | Audio bitrate | Lower to 64k for more video budget; raise to 256k for quality |
+| Parameter | Default | Purpose |
+|-----------|---------|---------|
+| `-c:v` fallback | `libx264 -preset faster` | CPU H.264 |
+| `-c:v` GPU | `h264_nvenc -preset p1 -rc vbr -tune hq` | GPU H.264 |
+| `-b:v` | `video_kbps` (truncated) | Target bitrate for selected clip |
+| `-vsync` | `0` | Passthrough timing (removed in Fast mode) |
+| `-c:a` / `-b:a` | `aac` / `128k` | Audio |
+| `-y` | flag | Overwrite silently |
+| `-ss` / `-t` | trim range | Only when a trim is applied |
 
 ## Gotchas
 
-- **FFmpeg writes progress to stderr, not stdout** — the code redirects stderr to stdout via `stderr=subprocess.STDOUT` in `subprocess.Popen`
-- **The `-y` flag overwrites silently** — do not remove it unless you want the app to hang on "overwrite?" prompts
-- **`CREATE_NO_WINDOW` is Windows-only** — the code uses `os.name == 'nt'` to conditionally apply it
-- **VBR makes output size approximate** — the calculated bitrate targets ~8.2 MB but actual output may vary by 5-15%
+- **FFmpeg writes progress to stderr with `\r`** — not stdout/newlines.
+- **`-y` overwrites silently**; output overwrite is intentional.
+- **VBR overshoots**: target 8.2 MB; NVENC on long low-bitrate clips can exceed 10 MB
+  (`BORNCOMPRESS_ENCODER=x264` workaround).
+- **No ffprobe**: don't reintroduce `ffprobe.exe` in packaging/scripts.
+- **Unicode paths** are passed as `OsString` args, never lossy strings.
+- **Reactor setup** stages unused WebView2 DLLs; `native\package.ps1` drops
+  `Microsoft.Web.WebView2.Core.dll` and non-English locales.
 
 ## Troubleshooting
 
-### "FFmpeg/ffprobe not found"
+### "FFmpeg is missing" / "FFmpeg not found"
 
 | Cause | Solution |
 |-------|----------|
-| Binaries not downloaded | Download FFmpeg essentials, extract `ffmpeg.exe` + `ffprobe.exe` next to app |
-| Wrong directory | Binaries must be in same folder as `app.py` or `app.exe` |
-| Not in PATH | Add FFmpeg folder to system PATH, restart terminal |
+| `ffmpeg.exe` absent beside `BornCompress.exe` | Put it in the app folder or run `native\package.ps1` |
+| Not on PATH | Add the FFmpeg folder to PATH and restart the app |
+| Installer incomplete | Reinstall `BornCompress-Setup.msi` |
 
-### PyInstaller build error (RecursionError)
+### Staging/installer
 
-```bash
-# Increase recursion limit before building
-export PYTHONDONTWRITEBYTECODE=1
-python -m PyInstaller VideoCompressor9MB.spec
-```
-
-Or edit the spec file to add `recursedepth=10` in the Analysis section.
+- `native\package.ps1` warns if `ffmpeg.exe` is missing from the repo root.
+- `installer\build-msi.ps1` needs `dist\` (calls `package.ps1` if missing) and downloads WiX 3.11 on
+  demand into `installer\.tools\`.
 
 ---
 

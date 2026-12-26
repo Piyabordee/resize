@@ -1,0 +1,13 @@
+[package]
+name = "borncompress-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "BornCompress-cli"
+path = "src/main.rs"
+
+[dependencies]
+borncompress-core = { path = "../core" }

@@ -6,114 +6,103 @@
 
 ## Overview
 
-The application has three core constants that control compression behavior. Understanding their impact is essential for tuning output quality and file size.
+Tunable values live at the top of `native/crates/core/src/lib.rs`. Changing one affects output
+size, quality, or prompts for both the GUI and the CLI.
 
 ## Context Snapshot
 
-- Constants are defined at the top of `app.py`
-- All calculations derive from these three values
-- Changing any constant affects output quality, file size, or error behavior
-- FFmpeg command parameters are hardcoded but well-documented
+- Rust constants in `native/crates/core/src/lib.rs`
+- GUI/CLI share everything through `borncompress-core`
+- Env vars: `BORNCOMPRESS_ENCODER=nvenc|x264`, `BORNCOMPRESS_FAST=1`, `BORNCOMPRESS_THEME=light|dark`,
+  `BORNCOMPRESS_UPDATE_FEED=<release api url>` (QA override), legacy `BORNCODE_ENCODER` and
+  `BORNCODE_FAST` still accepted
+- CLI flags: `--fast`, `--yes`, `--help`, `--version`
 
 ## When to Read This
 
-### Trigger
-
-- Changing target file size, audio bitrate, or quality thresholds
-- Understanding why output is a specific size
-- Debugging bitrate-related errors
-- Adding new configurable parameters
+- Changing target size, audio bitrate, quality thresholds or prompt duration
+- Debugging bitrate/overshoot issues
 
 ### Read With
 
-- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]] — how constants are used in the bitrate formula
-- `docs/integrations/ffmpeg.md` [[docs/integrations/ffmpeg]] — FFmpeg parameter reference
+- `docs/features/compression-workflow.md` [[docs/features/compression-workflow]]
+- `docs/integrations/ffmpeg.md` [[docs/integrations/ffmpeg]]
 
 ## Core Constants
 
-| Constant | Default | Location | Purpose |
-|----------|---------|----------|---------|
-| `TARGET_FILESIZE_MB` | 8.2 | `app.py` line 6 | Target output file size in MB |
-| `AUDIO_BITRATE_KBPS` | 128 | `app.py` line 7 | Constant audio bitrate in kbps |
-| `MIN_VIDEO_BITRATE_KBPS` | 64 | `app.py` line 8 | Minimum video bitrate warning threshold |
-| `MAX_WARN_DURATION_SECONDS` | 300 | `app.py` line 9 | Ask the user before compressing a video longer than 5 minutes |
-| `COPY_MAX_BYTES` | 9.5 MiB | `app.py` | Inputs at or below this are copied/remuxed, not encoded |
+| Constant | Default | Purpose |
+|----------|---------|---------|
+| `TARGET_FILESIZE_MB` | 8.2 | Target output file size |
+| `AUDIO_BITRATE_KBPS` | 128 | Constant audio bitrate |
+| `MIN_VIDEO_BITRATE_KBPS` | 64 | CLI warning threshold |
+| `MAX_WARN_DURATION_SECONDS` | 300 | Ask before encoding clips over 5 minutes |
+| `COPY_MAX_BYTES` | 9,961,472 (9.5 MiB) | Untrimmed inputs at/below this are copied/remuxed |
 
 ### Speed selection
 
-`detect_h264_encoder()` runs one 256x144 test frame through `h264_nvenc`; success selects NVENC
-(`-preset p1`), failure falls back to `libx264 -preset faster`. `BORNCODE_ENCODER=nvenc|x264`
-overrides detection. `fast_mode` (GUI checkbox or `--fast`) adds
-`scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease` and `-r 30`.
-`should_copy_source()` skips encoding for inputs at or below `COPY_MAX_BYTES`.
+`detect_h264_encoder()` runs one 256×144 frame through `h264_nvenc` (15 s timeout); success selects
+NVENC (`-preset p1 -rc vbr -tune hq`), failure/timeout falls back to `libx264 -preset faster`.
+`BORNCOMPRESS_ENCODER=nvenc|x264` forces detection off. Fast mode adds
+`scale=w='min(1280,iw)':h='min(720,ih)':force_original_aspect_ratio=decrease` and `-r 30` (drops
+`-vsync 0`). `should_copy_source()` skips encoding only when there is no trim range.
 
 ### Warning threshold
 
-`MAX_WARN_DURATION_SECONDS = 300` (5 minutes). `confirm_long_video()` calls
-`messagebox.askyesno()` before the progress window opens. The order matters: the bitrate command is
-built first, so a video that is too long for a positive bitrate still fails with the existing
-error instead of asking. The warning is used by the GUI, the CLI, and (through the CLI) the
-right-click menu. `format_duration()` turns seconds into `H h M min` / `M min S sec` / `S sec`.
+`MAX_WARN_DURATION_SECONDS = 300` (5 minutes). Order: copy check (untrimmed) → probe duration →
+detect encoder → build/validate command → ask, using the **selected clip duration**. The GUI shows
+a `ContentDialog` (`Compress a {duration} video?` / `Output may look softer.` / `Compress` +
+`Cancel`); the CLI prompts `[y/N]` unless `--yes` and declines when non-interactive. The untrimmed
+copy/remux fast path returns before asking.
 
 ### Why 8.2 MB?
 
-Discord Free Tier limits uploads to 10 MB. The target is 8.2 MB because:
-- FFmpeg's variable bitrate encoding is approximate — output may overshoot by 5-15%
-- Container overhead and metadata add a small amount
-- A safety margin prevents Discord rejection without sacrificing too much quality
-- Increasing above ~9.0 MB significantly risks exceeding the 10 MB hard limit
+Discord Free Tier limits uploads to 10 MB. Target 8.2 MB because VBR overshoots 5–15%, container
+overhead adds a little, and the margin prevents Discord rejection without losing much quality.
+Raising above ~9.0 MB risks crossing 10 MB.
 
 ### Tuning Guide
 
 | Change | Effect | Risk |
 |--------|--------|------|
-| Increase `TARGET_FILESIZE_MB` to 9.0 | ~12% higher video bitrate → better quality | Output may exceed 10 MB |
-| Decrease to 7.5 | Lower quality but very safe margin | Noticeable quality loss on longer videos |
-| Decrease `AUDIO_BITRATE_KBPS` to 64 | More video budget (~6% increase) | Poor audio quality |
-| Increase `AUDIO_BITRATE_KBPS` to 256 | Better audio | Less video budget → lower visual quality |
+| `TARGET_FILESIZE_MB` → 9.0 | ~12% higher video bitrate → better quality | Output may exceed 10 MB |
+| `TARGET_FILESIZE_MB` → 7.5 | Lower quality, safer margin | Noticeable softness on longer clips |
+| `AUDIO_BITRATE_KBPS` → 64 | More video budget | Poor audio |
+| `AUDIO_BITRATE_KBPS` → 256 | Better audio | Less video budget |
 
 ### Impact Analysis by Duration
 
-#### 30-second video
 ```text
-target_total_kbps = (8.2 × 8 × 1024) ÷ 30 = 2244 kbps
-video_kbps = 2244 - 128 = 2116 kbps → Very High Quality
+30 s:  (8.2 × 8 × 1024) ÷ 30  = 2244 kbps total → 2116 kbps video → Very High
+60 s:  (8.2 × 8 × 1024) ÷ 60  = 1120 kbps total →  992 kbps video → High
+120 s: (8.2 × 8 × 1024) ÷ 120 =  560 kbps total →  432 kbps video → Medium
+300 s: (8.2 × 8 × 1024) ÷ 300 =  224 kbps total →   96 kbps video → Low (above minimum)
+600 s: (8.2 × 8 × 1024) ÷ 600 =  112 kbps total →  -16 kbps video → ERROR (too long)
 ```
 
-#### 60-second video
-```text
-target_total_kbps = (8.2 × 8 × 1024) ÷ 60 = 1122 kbps
-video_kbps = 1122 - 128 = 994 kbps → High Quality
-```
-
-#### 120-second video
-```text
-target_total_kbps = (8.2 × 8 × 1024) ÷ 120 = 561 kbps
-video_kbps = 561 - 128 = 433 kbps → Medium Quality
-```
-
-#### 300-second video (5 min)
-```text
-target_total_kbps = (8.2 × 8 × 1024) ÷ 300 = 224 kbps
-video_kbps = 224 - 128 = 96 kbps → Low Quality (above minimum)
-```
-
-#### 600-second video (10 min)
-```text
-target_total_kbps = (8.2 × 8 × 1024) ÷ 600 = 112 kbps
-video_kbps = 112 - 128 = -16 kbps → ERROR (video too long)
-```
+With Trim, duration is the selected clip length, not the source length: a 2-minute source trimmed
+to 10 s uses the 10 s row (~7,000+ kbps video).
 
 ## FFmpeg Parameters
 
 | Parameter | Value | Purpose | Alternatives |
-|-----------|-------|---------|-------------|
-| `-c:v` | `libx264` | H.264 codec (universal support) | `libx265` (H.265 — smaller but less compatible) |
-| `-preset` | `medium` | Speed/quality balance | `ultrafast` (fast, large), `veryslow` (slow, small) |
-| `-vsync` | `0` | Passthrough frame timing | Remove for auto-sync |
-| `-c:a` | `aac` | AAC audio (MP4 standard) | `libmp3lame` (MP3 — not preferred for MP4) |
-| `-b:a` | `128k` | Audio bitrate | `64k` (low), `256k` (high) |
-| `-y` | (flag) | Overwrite output without prompt | Remove for interactive confirmation |
+|-----------|-------|---------|--------------|
+| `-c:v` (fallback) | `libx264` | H.264 codec | `libx265` (smaller, less compatible) |
+| `-preset` (fallback) | `faster` | Speed/quality balance | `ultrafast`, `veryfast`, `medium` |
+| `-c:v` (GPU) | `h264_nvenc` | GPU encode when probe succeeds | force x264 with env override |
+| `-preset` (GPU) | `p1` | Fastest NVENC preset | `p5`, `p7` slower/better quality |
+| `-ss` / `-t` | trim range | Single-pass trim (`-ss` before `-i`, `-t` after) | — |
+| `-vsync` | `0` | Passthrough frame timing | removed in Fast mode |
+| `-vf` (Fast mode) | `scale=…min(1280,iw)…min(720,ih)…` | Cap at 720p | — |
+| `-r` (Fast mode) | `30` | Cap frame rate | — |
+| `-c:a` | `aac` | AAC audio (MP4 standard) | `libmp3lame` |
+| `-b:a` | `128k` | Audio bitrate | `64k`, `256k` |
+| `-y` | flag | Overwrite output silently | — |
+
+### Known limitation: NVENC overshoot on long low-bitrate clips
+
+NVENC does not honour very low `-b:v` targets well. A 5 min 10 s 640×360 input targeting ~88 kbps
+video produced ~211 kbps video (11.82 MB total), over Discord's 10 MB limit. Use
+`BORNCOMPRESS_ENCODER=x264` for such clips (or trim them shorter, which raises the video target).
 
 ## Discord Limits
 
@@ -123,13 +112,14 @@ video_kbps = 112 - 128 = -16 kbps → ERROR (video too long)
 | Nitro Classic | 50 MB | More headroom for quality |
 | Nitro | 500 MB | No meaningful compression needed |
 
-This tool is designed exclusively for the Free Tier.
+This tool targets the Free Tier.
 
 ## Common Mistakes
 
-- **Setting `TARGET_FILESIZE_MB` to 10.0** — output will almost certainly exceed 10 MB due to VBR overshoot + container overhead
-- **Lowering `AUDIO_BITRATE_KBPS` below 64** — audio becomes nearly unintelligible
-- **Removing the `MIN_VIDEO_BITRATE_KBPS` check** — very long videos will produce output with near-zero quality
+- **Setting `TARGET_FILESIZE_MB` to 10.0** — output will almost certainly exceed 10 MB
+- **Lowering `AUDIO_BITRATE_KBPS` below 64** — audio becomes hard to understand
+- **Removing the `MIN_VIDEO_BITRATE_KBPS` check** — long clips get near-zero quality silently
+- **Using NVENC for very long low-bitrate clips** — see overshoot note
 
 ---
 

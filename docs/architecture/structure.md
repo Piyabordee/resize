@@ -1,27 +1,30 @@
 # App Architecture
 
-> Single-file Tkinter application with a Rust progress parser, a CLI, and a Windows 11 context menu.
+> Rust workspace: a shared core library, a WinUI 3 GUI (`windows-reactor`), a console CLI, and a benchmark tool.
 
 ---
 
 ## Overview
 
-`app.py` contains all Python logic: helpers, the GUI class, the shared progress window, and the CLI
-entry point. There are no third-party runtime dependencies; FFmpeg is an external process, and the
-hot progress parser is a small PyO3 module under `rust/`.
+All compression rules live in `crates/core`. The GUI (`crates/gui`, binary `BornCompress.exe`) is a
+thin windows-reactor component with a single-window state machine plus a Trim screen; the CLI
+(`crates/cli`, binary `BornCompress-cli.exe`) prints to the console. The WinUI 3 runtime is staged
+self-contained beside the executables by `windows-reactor-setup` and copied into `dist\` by
+`native/package.ps1`.
 
 ## Context Snapshot
 
-- Single Python file, English UI, BornCode branding
-- Two modes: GUI (Tkinter) and CLI (argument or right-click)
-- FFmpeg progress parsing runs in Rust when the compiled module is present
-- PyInstaller bundles the app, brand assets, and the Rust extension
+- Workspace members: `borncompress-core`, `borncompress-gui`, `borncompress-cli`, `borncompress-bench`
+- Pinned crates: `windows-reactor = "=0.101.0"`, `windows-pickers = "=0.101.0"`, `windows-sys = "=0.101.0"`
+- GUI screens: `Idle` → `Trim` (optional) → `Working` → `Done`; `ContentDialog` for over-5-minute
+  confirmation; `InfoBar` for errors; launch-only update banner
+- Worker threads stream events through `ComponentCompletion<Message>`; UI only updates on the UI thread
+- `Drop for CompressApp` cancels the worker, joins it and removes trim temp files before the process exits
 
 ## When to Read This
 
-- Changing the app structure, threading, or entry modes
+- Changing the app structure, threading, trim, update or entry modes
 - Locating a function before editing it
-- Understanding how the Rust parser is loaded
 
 Read with:
 
@@ -33,74 +36,87 @@ Read with:
 ## Code Structure
 
 ```text
-app.py
-├── Constants
-│   ├── TARGET_FILESIZE_MB, AUDIO_BITRATE_KBPS, MIN_VIDEO_BITRATE_KBPS
-│   ├── MAX_WARN_DURATION_SECONDS (300)
-│   └── BRAND_* colours and BRAND_TITLE
-├── Brand helpers
-│   ├── resource_path()             asset path for source and PyInstaller
-│   ├── ui_font()                   Noto Sans Thai → Leelawadee UI → Segoe UI
-│   ├── apply_brand_icon()          window icon
-│   ├── brand_button() / brand_entry()
-├── Compression helpers
-│   ├── calculate_video_bitrate()   target size / duration
-│   ├── get_ffmpeg_path()           app dir → system PATH → None
-│   ├── get_video_duration()        ffprobe
-│   ├── parse_ffmpeg_time()         Rust (PyO3) with Python fallback
-│   ├── format_duration()           "1 h 2 min" / "2 min 5 sec"
-│   ├── confirm_long_video()        > 5 minutes asks first
-│   ├── build_ffmpeg_command()      validate + build args (x264 `faster`)
-│   └── compress_once()             synchronous encode
-├── show_compress_progress()        shared modal progress window
-├── App                             main window + file pickers + run()
-├── cli_entry()                     CLI / right-click path
-└── __main__                        GUI when no argument, CLI otherwise
+native/
+├── Cargo.toml                       # workspace version 1.4.0, release profile (thin LTO, strip)
+├── package.ps1                      # cargo build --release + lean dist\
+└── crates/
+    ├── core/                        # borncompress-core (library)
+    │   ├── src/lib.rs
+    │   │   ├── constants / Encoder / TrimRange / CoreError
+    │   │   ├── calculate_video_bitrate, format_duration
+    │   │   ├── parse_ffmpeg_time, parse_duration_line
+    │   │   ├── find_ffmpeg / find_ffmpeg_beside / probe_binary
+    │   │   ├── get_video_duration (ffmpeg -i metadata, no ffprobe)
+    │   │   ├── detect_h264_encoder(_with) + cache + NVENC probe
+    │   │   ├── build_ffmpeg_command(..., trim) -> CommandPlan
+    │   │   ├── should_copy_source, copy_or_remux, remove_partial_output
+    │   │   ├── CancelFlag, run_ffmpeg, extract_frame
+    │   │   └── env_flag (BORNCOMPRESS_* with legacy BORNCODE_* fallback)
+    │   ├── src/update.rs            # GitHub latest-release check, latest.json, WinHTTP download, SHA-256, msiexec
+    │   └── tests/                   # cases.jsonl (43 parser cases), runner.rs, bin/fake_ffmpeg.rs
+    ├── gui/                         # borncompress-gui -> BornCompress.exe
+    │   ├── build.rs                 # self-contained runtime + rc.exe icon/version from CARGO_PKG_VERSION
+    │   └── src/main.rs              # CompressApp, update states, workers, pickers, dialogs
+    │   ├── src/trim.rs              # TrimState, timeline geometry, Trim view
+    │   └── src/player.rs            # MediaPlayer frame server -> D3D11 swap chain
+    ├── cli/                         # borncompress-cli -> BornCompress-cli.exe
+    │   └── src/main.rs              # args (--fast/--yes/--help/--version), console prompt, exit codes
+    └── bench/                       # borncompress-bench -> encode-bench.exe
+        └── src/main.rs              # x264/NVENC/copy benchmark -> bench/RESULTS.md
 ```
 
-## Entry Flow
+## GUI State Machine
 
 ```text
-Right-click / drag-drop ─┐
-GUI window ──────────────┼──> get_video_duration()
-CLI argument ────────────┘         │
-                                   v
-                         build_ffmpeg_command()
-                                   │
-                    > 5 min? ask ──┤
-                                   v
-                         show_compress_progress()
-                                   │
-                         FFmpeg → parse_ffmpeg_time()
-                                   │
-                         {name}_compressed_9mb.mp4
+   Empty ──choose/drop──► Idle (source + optional Trim range)
+                            │  Trim                    │ Compress
+                            ▼                          ▼
+                         Trim screen ──Apply──► Idle  Working (indeterminate → percent)
+                            │ Cancel                  │ NeedsConfirm (>5 min selected clip)
+                            └──────────► Idle         ▼
+                                                ContentDialog ──Primary──► Working
+   Done ──Compress another──► Empty                   └ Cancel ──► Idle
 ```
 
-## Threading
+- **Worker events**: `Progress(u32)`, `Done { output, size_mb }`, `NeedsConfirm { duration, command, output }`,
+  `Cancelled`, `Failed { kind, details }`.
+- **Trim**: `OpenTrim` spawns `trim_prepare_worker` (probe, then `Player::open`). `Player` runs
+  `Windows.Media.Playback.MediaPlayer` in frame-server mode; its events arrive on worker threads and
+  copy each frame into a swap chain (behind a mutex) shown by a `SwapChainPanel`. A 33 ms `TrimTick`
+  timer runs only while playing. Seeks are coalesced: only the latest request waits. When the player
+  can't open the file, `refresh_frame` debounces 160 ms and extracts a still with FFmpeg
+  (`TrimPreviewReady`, guarded by session + generation). Apply stores `TrimRange` on the app; the
+  FFmpeg command gets `-ss`/`-t` and the bitrate/warning use the selected duration.
+- **Update**: on `create`, a background thread calls `check_for_update(APP_VERSION)`. A newer
+  release shows `UpdateState::Available`; `InstallUpdate` downloads via WinHTTP to
+  `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`, verifies SHA-256, then `install_update` spawns
+  `msiexec /i … /passive /norestart` and the window closes.
+- **Cancellation**: `CancelFlag` is an `Arc<AtomicBool>` watched by a helper thread in `run_ffmpeg`;
+  it kills the child and the worker removes the partial output before emitting `Cancelled`.
+- **Window close**: `CompressApp::drop` marks the flag and joins the compression worker (which
+  cleans up) before the process exits.
 
-The progress window starts one background thread that reads FFmpeg stdout. That thread only writes
-to a shared `state` dict; the Tk main thread updates widgets from `after()` polling. This keeps
-Tkinter calls on the main thread. Cancel sets the flag and terminates FFmpeg.
+## Threading Rules
 
-## Rust Parser
-
-`rust/parse-ffmpeg-time-rs/` is a PyO3 crate generated and gated by rust-anything. `app.py` loads it
-from the marked enable block above `if __name__ == "__main__"`, so both the GUI and CLI use it.
-When the `.pyd` is missing, the Python implementation is used. `rust-anything gate` checks 43
-recorded cases and the API surface.
+- `update` and `view` run on the UI thread; keep them quick.
+- Picker requests go through `windows_pickers::…::request(context, …)`, not modal calls inline.
+- Background work uses `std::thread` with `context.completion()`. Progress callbacks clone the
+  `ComponentCompletion`; no UI object is touched off-thread.
+- FFmpeg stderr is read with `read_until(b'\r')` and split on both `\r` and `\n`.
 
 ## Key Files
 
 | File | Role |
 | --- | --- |
-| `app.py` | GUI, CLI, compression logic, brand tokens |
-| `rust/parse-ffmpeg-time-rs/` | Rust progress parser + recorded cases |
-| `bench/encode_bench.py` | Encode comparison (x264 presets, NVENC, copy) |
-| `assets/brand/` | Logo, app icon, window assets |
-| `VideoCompressor9MB.spec` | PyInstaller build (outputs `dist/app.exe`) |
-| `setup_compress9mb.iss` | Inno Setup installer (video-only legacy keys) |
+| `native/crates/core/src/lib.rs` | Compression rules, trim args, FFmpeg runner, duration/progress parser, frame extraction |
+| `native/crates/core/src/update.rs` | Release check, manifest parsing, WinHTTP download, SHA-256, install |
+| `native/crates/gui/src/main.rs` | WinUI 3 window, states, trim UI, update banner, pickers, drag-drop |
+| `native/crates/gui/build.rs` | Stages runtime, embeds BornCompress icon/version resource |
+| `native/crates/cli/src/main.rs` | `BornCompress-cli.exe` |
+| `native/package.ps1` | Build and stage lean `dist\` (39 files, ~152 MB) |
+| `installer/BornCompress.wxs`, `installer/build-msi.ps1` | Per-user MSI (WiX 3.11) |
+| `.github/workflows/release.yml` | Tag `v*` → tests, dist, MSI, `latest.json`, GitHub Release |
 | `shell_extension/` | C++ `IExplorerCommand` DLL + MSIX packaging |
-| `docs/demo/` | README screenshots |
 
 ---
 

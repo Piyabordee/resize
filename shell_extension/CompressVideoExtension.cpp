@@ -68,30 +68,38 @@ static bool AllItemsAreVideos(IShellItemArray* items) {
 }
 
 
+static std::wstring TryAppDir(std::wstring dir) {
+    if (dir.empty())
+        return L"";
+    if (dir.back() != L'\\' && dir.back() != L'/')
+        dir += L'\\';
+    std::wstring exe = dir + L"BornCompress.exe";
+    return GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES ? exe : L"";
+}
+
 static std::wstring FindAppExe() {
+    // The MSI stores its per-user install directory here (HKCU, no admin needed).
     HKEY hKey;
     WCHAR path[MAX_PATH] = {};
-
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE,
-        L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\"
-        L"{E8B6B4E5-2A59-4A6E-9D37-0D2F1B5D9B9F}_is1",
-        0, KEY_READ, &hKey) == ERROR_SUCCESS) {
+    if (RegOpenKeyExW(HKEY_CURRENT_USER, L"SOFTWARE\\BornCompress", 0, KEY_READ, &hKey) == ERROR_SUCCESS) {
         DWORD size = sizeof(path);
-        if (RegQueryValueExW(hKey, L"InstallLocation", NULL, NULL, (LPBYTE)path, &size) == ERROR_SUCCESS && path[0]) {
-            std::wstring exe = std::wstring(path) + L"app.exe";
-            RegCloseKey(hKey);
-            if (GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES)
+        bool found = RegQueryValueExW(hKey, L"InstallDir", NULL, NULL, (LPBYTE)path, &size) == ERROR_SUCCESS && path[0];
+        RegCloseKey(hKey);
+        if (found) {
+            std::wstring exe = TryAppDir(path);
+            if (!exe.empty())
                 return exe;
         }
-        RegCloseKey(hKey);
     }
 
-    LPCWSTR fallbacks[] = { L"C:\\Program Files\\Compress to 9MB\\app.exe" };
-    for (auto p : fallbacks)
-        if (GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES)
-            return p;
+    WCHAR local[MAX_PATH] = {};
+    if (GetEnvironmentVariableW(L"LOCALAPPDATA", local, MAX_PATH)) {
+        std::wstring exe = TryAppDir(std::wstring(local) + L"\\BornCompress");
+        if (!exe.empty())
+            return exe;
+    }
 
-    return L"";
+    return TryAppDir(L"C:\\Program Files\\BornCompress");
 }
 
 class CompressVideoCommand : public IExplorerCommand {
@@ -129,7 +137,7 @@ public:
     }
 
     STDMETHODIMP GetToolTip(IShellItemArray*, LPWSTR* ppszTip) {
-        return SHStrDupW(L"BornCode: compress a video to ~9MB for Discord", ppszTip);
+        return SHStrDupW(L"BornCompress: compress a video to ~9MB for Discord", ppszTip);
     }
 
     STDMETHODIMP GetCanonicalName(GUID* pguid) {

@@ -1,124 +1,183 @@
 <div align="center">
 
-<img src="assets/brand/borncode-video-horizontal.png" width="360" alt="BornCode">
+<img src="assets/brand/borncompress-banner.svg" width="420" alt="BornCompress">
 
-# Compress to ~9MB
+# BornCompress
 
-**Windows 11 right-click · GUI · CLI — get any video under Discord's 10 MB limit.**
+**Trim a video, compress it to ~9MB, share it on Discord.**
 
-[![Rust](https://img.shields.io/badge/Rust-hot%20path-000000?style=for-the-badge&logo=rust)](https://www.rust-lang.org/)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![Windows 11](https://img.shields.io/badge/Windows-11-0078D6?style=for-the-badge&logo=windows11&logoColor=white)](https://www.microsoft.com/windows/windows-11)
-[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
+A native Windows app built with Rust and WinUI 3.
+
+[Download](https://github.com/borncode-app/discord-video-compressor/releases/latest/download/BornCompress-Setup.msi) · [Install](#install) · [Use](#use) · [Command line](#command-line) · [Build](#build)
+
+<img src="docs/demo/app-trim.png" width="760" alt="Trimming a two-minute video down to ten seconds">
 
 </div>
 
----
-
-## Right-click on Windows 11
-
-**Compress to ~9MB** appears directly in the modern menu — no *Show more options*.
-It is registered **only for video files**, so documents, folders, and programs never show it.
-
-![Right-click menu on a video](docs/demo/context-menu-video.png)
-
-| A text file | Video over 5 minutes |
-| --- | --- |
-| ![No menu on a text file](docs/demo/context-menu-non-video.png) | ![5-minute warning](docs/demo/long-video-warning.png) |
-
-Supported: `.mp4` `.m4v` `.mkv` `.avi` `.mov` `.webm` `.wmv` `.flv` `.ts` `.mts` `.m2ts` `.mpg` `.mpeg` `.3gp` `.ogv`
-
-Output is always `{name}_compressed_9mb.mp4` next to the source. Cancelling (or closing) the
-progress window stops FFmpeg and deletes the unfinished output.
-
----
-
-## App
-
-![Main window](docs/demo/main-window.png)
-
-| Progress | Done |
-| --- | --- |
-| ![Progress](docs/demo/progress.png) | ![Success](docs/demo/success.png) |
-
-### Speed modes
-
-- **Auto encoder** — uses **NVENC** when the GPU supports it, otherwise x264 `faster`.
-- **Fast mode** — checkbox in the app, or `--fast` in the CLI: 720p · 30 fps.
-- **Already small** — a file under 9.5 MB is copied/remuxed without re-encoding.
-- Override the encoder with `BORNCODE_ENCODER=nvenc` or `x264`.
-
----
-
-## Performance
-
-Measured on a 20 s 1080p clip, 8.2 MB target, Ryzen 5 5600 + GTX 1650.
-Rerun it with `python bench/encode_bench.py`.
-
-| Path | Time | vs medium | VMAF | Output |
-| --- | ---: | ---: | ---: | ---: |
-| x264 `medium` (old default) | 8.5 s | 1.00x | 92.9 | 8.09 MB |
-| x264 `faster` (fallback) | 5.8 s | 1.46x | 92.8 | 8.10 MB |
-| **NVENC p1 (auto default)** | **2.8 s** | **3.03x** | **94.0** | **8.48 MB** |
-| **NVENC + Fast mode (720p/30)** | **2.7 s** | **3.1x** | 89.1 | 8.71 MB |
-| stream copy (< 9.5 MB input) | 0.04 s | — | 100 | unchanged |
-
-On a real 60 s 720p clip: x264 `medium` 5.7 s, x264 `faster` 5.0 s, **NVENC 2.1 s**
-(2.7x vs medium). Encoding time is FFmpeg-bound; the Rust `parse_ffmpeg_time` port saves only the
-progress-loop overhead (1.3 µs → 502 ns, 2.6x, 43/43 recorded cases).
-
----
-
 ## Install
 
-1. **Installer** — [download `Setup_BornCodeCompress.exe`](https://github.com/borncode-app/discord-video-compressor/releases/latest/download/Setup_BornCodeCompress.exe) (includes FFmpeg), or
-2. **Portable** — [download `BornCodeCompress.exe`](https://github.com/borncode-app/discord-video-compressor/releases/latest/download/BornCodeCompress.exe) and keep `ffmpeg.exe`, `ffprobe.exe` together, or
-3. **Windows 11 menu** —
+Download [`BornCompress-Setup.msi`](https://github.com/borncode-app/discord-video-compressor/releases/latest/download/BornCompress-Setup.msi)
+and open it. It installs for your account only, needs no administrator rights, and includes FFmpeg.
+
+| 1. Install | 2. Wait a moment | 3. Open |
+| :---: | :---: | :---: |
+| ![Install page](docs/demo/installer-welcome.png) | ![Installing](docs/demo/installer-progress.png) | ![Ready](docs/demo/installer-done.png) |
+
+You get a Start menu shortcut and the app. Without the [shell extension](#windows-11-menu-extension), **Compress to ~9MB** is under *Show more options*; with it, the command is in the first right-click menu.
+
+### Repair or uninstall
+
+Open the same installer again, or uninstall from *Settings > Apps > Installed apps*.
+
+| Repair or uninstall | App still open | Uninstalled |
+| :---: | :---: | :---: |
+| ![Repair or uninstall](docs/demo/installer-maintenance.png) | ![Close the app to continue](docs/demo/installer-in-use.png) | ![Uninstalled](docs/demo/installer-removed.png) |
+
+<details>
+<summary>Cancelled and failed setup</summary>
+
+| Confirm cancel | Cancelled | Failed |
+| :---: | :---: | :---: |
+| ![Confirm cancel](docs/demo/installer-cancel-confirm.png) | ![Cancelled](docs/demo/installer-cancelled.png) | ![Failed](docs/demo/installer-failed.png) |
+
+Both undo everything setup had copied.
+
+</details>
+
+> If you have the older **BornCode Compress**, uninstall it first. The new installer can't remove it.
+
+## Use
+
+### 1. Choose a video
+
+Drop a file on the window or click **Choose video**. The result is saved next to the original as
+`{name}_compressed_9mb.mp4` unless you change it.
+
+| Start | Video chosen |
+| :---: | :---: |
+| ![Empty window](docs/demo/app-empty.png) | ![Video chosen](docs/demo/app-selected.png) |
+
+### 2. Trim it (optional)
+
+Click **Trim**, drag the two handles around the part you want, and press play to check it with sound.
+**Apply** keeps the selection. The original file is never changed.
+
+| Trim | Selection applied |
+| :---: | :---: |
+| ![Trim screen](docs/demo/app-trim.png) | ![Trimmed selection](docs/demo/app-trimmed.png) |
+
+| Key | On a trim handle |
+| --- | --- |
+| `Left` / `Right` | Move 0.1 s |
+| `Shift` + `Left` / `Right` | Move 1 s |
+| `Home` / `End` | Jump to the limit |
+| `Space` | Play or pause |
+
+### 3. Compress
+
+Click **Compress to ~9MB**. Cancelling or closing the window stops the work and deletes the
+unfinished file.
+
+| Compressing | Done |
+| :---: | :---: |
+| ![Compressing](docs/demo/app-progress.png) | ![Done](docs/demo/app-done.png) |
+
+**Fast mode** outputs 720p at 30 fps. An untrimmed video that is already 9.5 MiB or smaller is copied
+without re-encoding.
+
+### From the right-click menu
+
+**Compress to ~9MB** opens the clip on the Trim screen. It only appears on video files.
+
+<img src="docs/demo/context-menu-video.png" width="300" alt="Compress to ~9MB in the Windows 11 right-click menu">
+
+The installer puts it under *Show more options* on Windows 11. To get it in the first menu, as shown
+here, install the [shell extension](#windows-11-menu-extension).
+
+### Messages you may see
+
+| Longer than 5 minutes | Too long to fit | Unreadable file |
+| :---: | :---: | :---: |
+| ![Long video question](docs/demo/app-long.png) | ![Video too long](docs/demo/app-too-long.png) | ![Unreadable video](docs/demo/app-error.png) |
+
+Trimming solves the first two.
+
+### Updates
+
+The app checks GitHub for a new version when it opens, and only then.
+
+| Update available | Downloading |
+| :---: | :---: |
+| ![Update available](docs/demo/app-update.png) | ![Downloading an update](docs/demo/app-update-download.png) |
+
+The download is checked against its published SHA-256 before it runs.
+
+### Light theme
+
+The app follows the Windows theme.
+
+| Trim | Main window |
+| :---: | :---: |
+| ![Trim in light theme](docs/demo/app-trim-light.png) | ![Main window in light theme](docs/demo/app-trimmed-light.png) |
+
+## Command line
+
+`BornCompress-cli.exe` is installed in `%LOCALAPPDATA%\BornCompress`. It has no trim option.
+
+```powershell
+BornCompress-cli.exe "C:\Videos\clip.mkv"
+BornCompress-cli.exe --fast "C:\Videos\clip.mkv"   # 720p, 30 fps
+BornCompress-cli.exe --yes "C:\Videos\long.mp4"    # don't ask about videos over 5 minutes
+```
+
+Exit codes: `0` success, `1` cancelled or FFmpeg missing, `2` failed.
+
+## Good to know
+
+- **Formats:** `.mp4` `.m4v` `.mkv` `.avi` `.mov` `.webm` `.wmv` `.flv` `.ts` `.mts` `.m2ts` `.mpg` `.mpeg` `.3gp` `.ogv`.
+  Formats Windows can't play, such as FLV, show still frames in Trim instead of playback.
+- **Encoder:** NVENC when the graphics card supports it, otherwise x264.
+- **Result over 10 MB:** NVENC can overshoot on long videos. Set the environment variable
+  `BORNCOMPRESS_ENCODER=x264` and compress again.
+
+Encoding a 20-second 1080p clip on a Ryzen 5 5600 with a GTX 1650:
+
+| Encoder | Time | VMAF | Size |
+| --- | ---: | ---: | ---: |
+| NVENC (default) | 2.9 s | 94.0 | 8.48 MB |
+| NVENC, Fast mode | 2.9 s | 89.1 | 8.71 MB |
+| x264 (no NVENC) | 6.0 s | 92.8 | 8.10 MB |
+
+## Build
+
+You need Rust 1.95+, MSVC Build Tools, the Windows SDK, and `ffmpeg.exe` in the repo root.
+
+```powershell
+cargo test --workspace --manifest-path native\Cargo.toml
+.\native\package.ps1         # app in dist\
+.\installer\build-msi.ps1    # installer\out\BornCompress-Setup.msi
+```
+
+The installer script downloads WiX Toolset 3.11 the first time it runs.
+
+### Windows 11 menu extension
+
+Run as administrator after building `dist\`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install -RestartExplorer
 ```
 
-The installer is video-only and can create a desktop shortcut.
+### Release
 
----
+1. Set the version in `native/Cargo.toml`.
+2. Push a matching tag, such as `v1.4.0`.
 
-## CLI
+The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
+the `latest.json` file that the app's update check reads.
 
-```bash
-python app.py "C:\Videos\clip.mkv"          # auto encoder
-python app.py --fast "C:\Videos\clip.mkv"   # 720p / 30 fps
-```
-
-```text
-Encoder: NVENC (fast 720p/30)
-OK: C:\Videos\clip_compressed_9mb.mp4 (8.08 MB)
-```
-
-A file already under 9.5 MB prints `OK (copied, no re-encode)` instead.
-
-![CLI](docs/demo/cli.png)
-
-Exit codes: `0` success · `1` cancelled · `2` error.
-
----
-
-## Build
-
-```bash
-python -m pip install -r requirements-dev.txt
-python -m PyInstaller --noconfirm VideoCompressor9MB.spec   # -> dist/app.exe
-rust-anything gate rust/parse-ffmpeg-time-rs                 # Rust parser: 43/43
-```
-
-Requires Python 3.12, FFmpeg binaries in the repo root, and (for the shell extension) Visual Studio Build Tools + Windows SDK.
-
----
-
-## Design
-
-BornCode soft glass, blue and white: see [DESIGN.md](DESIGN.md). Logo and brand kit: [borncode-app/borncode-logo](https://github.com/borncode-app/borncode-logo).
+More detail is in the [documentation](docs/_index.md) and the [design guide](DESIGN.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+[MIT](LICENSE)

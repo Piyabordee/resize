@@ -1,2 +1,0 @@
-# Runtime: Python 3.12 standard library only (Tkinter).
-# Build and test tools: see requirements-dev.txt.

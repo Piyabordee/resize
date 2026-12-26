@@ -33,7 +33,7 @@ Write-Host "=== CompressVideo MSIX Sparse Package Builder ===" -ForegroundColor 
 Write-Host "[1/5] Building DLL..." -ForegroundColor Yellow
 Push-Location $scriptDir
 try {
-    cmd /c "build_cpp.bat"
+    cmd /c ".\build_cpp.bat"
     if ($LASTEXITCODE -ne 0) { throw "DLL build failed" }
 } finally {
     Pop-Location
@@ -46,23 +46,29 @@ New-Item -ItemType Directory -Path (Join-Path $stagingDir "Assets") -Force | Out
 
 Copy-Item (Join-Path $scriptDir "AppxManifest.xml") (Join-Path $stagingDir "AppxManifest.xml") -Force
 Copy-Item (Join-Path $scriptDir "CompressVideoExtension.dll") (Join-Path $stagingDir "CompressVideoExtension.dll") -Force
-$appExe = Join-Path (Split-Path $scriptDir -Parent) "dist\app.exe"
+$appExe = Join-Path (Split-Path $scriptDir -Parent) "dist\BornCompress.exe"
 if (-not (Test-Path $appExe)) {
-    throw "dist\app.exe not found. Build the app first: python -m PyInstaller --noconfirm VideoCompressor9MB.spec"
+    throw "dist\BornCompress.exe not found. Build the app first: .\native\package.ps1"
 }
-Copy-Item $appExe (Join-Path $stagingDir "app.exe") -Force
+# The executable is self-contained, so its runtime DLLs, PRI files, locales and
+# assets must ship beside it inside the package.
+$distDir = Split-Path $appExe -Parent
+Get-ChildItem $distDir -Force | ForEach-Object {
+    if ($_.Name -in @("ffmpeg.exe", "ffprobe.exe", "BornCompress-cli.exe")) { return }
+    Copy-Item $_.FullName -Destination (Join-Path $stagingDir $_.Name) -Recurse -Force
+}
 Copy-Item (Join-Path $scriptDir "Assets\Square44x44Logo.png") (Join-Path $stagingDir "Assets\Square44x44Logo.png") -Force
 Copy-Item (Join-Path $scriptDir "Assets\Square150x150Logo.png") (Join-Path $stagingDir "Assets\Square150x150Logo.png") -Force
 
 $mappingPath = Join-Path $scriptDir "mapping.txt"
-@"
-[Files]
-"$stagingDir\AppxManifest.xml" "AppxManifest.xml"
-"$stagingDir\CompressVideoExtension.dll" "CompressVideoExtension.dll"
-"$stagingDir\app.exe" "app.exe"
-"$stagingDir\Assets\Square44x44Logo.png" "Assets\Square44x44Logo.png"
-"$stagingDir\Assets\Square150x150Logo.png" "Assets\Square150x150Logo.png"
-"@ | Set-Content -Path $mappingPath -Encoding UTF8
+$mapping = @("[Files]")
+Get-ChildItem $stagingDir -Recurse -File | ForEach-Object {
+    if ($_.Name -eq "AppxManifest.xml") { return }
+    $relative = $_.FullName.Substring($stagingDir.Length + 1)
+    $mapping += "`"$($_.FullName)`" `"$relative`""
+}
+$mapping += "`"$(Join-Path $stagingDir 'AppxManifest.xml')`" `"AppxManifest.xml`""
+$mapping | Set-Content -Path $mappingPath -Encoding UTF8
 
 $makeAppx = Find-SdkTool "MakeAppx.exe"
 if (Test-Path $msixFile) { Remove-Item $msixFile -Force }

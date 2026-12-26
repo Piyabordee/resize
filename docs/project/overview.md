@@ -1,57 +1,63 @@
 # Project Overview
 
-> BornCode Compress (~9MB) - a desktop tool for Discord Free Tier users.
+> BornCompress - a native Windows tool that trims and compresses videos to ~9MB for Discord Free Tier.
 
 ---
 
 ## Purpose
 
-Compress any video to approximately 8.2 MB so it can be uploaded to Discord. Discord's Free Tier limits file uploads to 10 MB, which makes sharing game clips, memes, and screen recordings frustrating. This tool automates the compression with a single click or right-click.
+Trim a clip to the part worth sharing, then compress it to approximately 8.2 MB so it can be uploaded
+to Discord. Discord's Free Tier limits uploads to 10 MB. The app does trim + compress in one FFmpeg
+pass, supports right-click from Explorer, and checks GitHub Releases for updates on launch.
 
 ## Target Users
 
-- Discord Free Tier users sharing video clips, memes, or screen recordings
-- Anyone needing quick video compression to a specific size target
+- Discord Free Tier users sharing game clips, memes, or screen recordings
+- Anyone needing quick trimming and size-targeted compression on Windows
 
 ## Tech Stack
 
 | Component | Technology | Why |
 |-----------|------------|-----|
-| Language | Python 3.12 | Accessible, Tkinter built-in |
-| Hot path | Rust (PyO3) | FFmpeg progress parser, 2.6x faster |
-| GUI | Tkinter | No external dependencies, built into Python |
-| Video Processing | FFmpeg (external binary) | Industry-standard, excellent H.264 encoding |
-| Packaging | PyInstaller | Single-file executable output |
-| Installer | Inno Setup | Professional Windows installer with context menu integration |
-| Shell Extension | C++ COM DLL | Native Windows 11 modern context menu support |
+| Language | Rust 1.95+ (edition 2024) | One language for core, GUI, CLI, bench |
+| GUI | `windows-reactor` 0.101.0 (WinUI 3 / Windows App SDK 2.6.4) | Native Windows 11 controls, Mica, light/dark theme |
+| File pickers | `windows-pickers` 0.101.0 | Native Windows open/save dialogs |
+| Windows interop | `windows-sys` 0.101.0 (Shell, WinHTTP) | `ShellExecuteW`; GitHub release check/download |
+| Update hashing | `sha2` 0.10 | SHA-256 check of downloaded MSI against `latest.json` |
+| Compression core | `borncompress-core` crate | Bitrate, trim, command builder, runner, duration/progress parser, update helpers |
+| Video processing | FFmpeg (single external `ffmpeg.exe`) | Probe duration, render trim frames, H.264/AAC encode |
+| Packaging | Cargo + `native/package.ps1` | Stages lean self-contained `dist\` (no ffprobe, no unused WebView2) |
+| Installer | WiX 3.11 MSI (`installer/`) | Per-user, no admin/UAC, Start Menu shortcut, video-only HKCU menu key |
+| Auto-update | GitHub Releases + `latest.json` | Launch check, SHA-256 verified MSI, `msiexec /passive` |
+| Shell extension | C++ COM DLL + MSIX | Native Windows 11 modern context menu |
 | License | MIT | Open, permissive |
 
-## Three Usage Methods
+## Entry Points
 
-1. **Right-Click Context Menu** — right-click any video file, select "Compress to ~9MB"
-2. **GUI Application** — open the app, select files, click compress
-3. **CLI / Drag-Drop** — drag a video onto the executable, or run from command line
+1. **WinUI 3 window** — drop/choose a video, optionally Trim, then Compress
+2. **Right-click Context Menu** — "Compress to ~9MB" launches `BornCompress.exe <path>` on the Trim screen
+3. **CLI** — `BornCompress-cli.exe <video> [--fast] [--yes]`
+4. **Auto-update** — once on launch, compares the app version with the latest GitHub Release
 
 ## Context Snapshot
 
-- Single-file application: all Python logic, GUI, and CLI in `app.py`
-- English-language UI throughout
-- Windows is the primary platform; cross-platform awareness exists but is secondary
-- FFmpeg and FFprobe binaries are required but not included in the repository (~200 MB total)
-- Output is always H.264 video + AAC audio in MP4 container
+- Rust workspace in `native/`: `core` (library), `gui` (`BornCompress.exe`), `cli` (`BornCompress-cli.exe`), `bench` (`encode-bench.exe`)
+- English-only UI; copy is trimmed to avoid botsplaining (see [[DESIGN]])
+- Windows target (WinUI 3 + self-contained Windows App Runtime beside the exe)
+- Fix version `1.4.0` in `native/Cargo.toml`; tag `v1.4.0` triggers `.github/workflows/release.yml`
+- FFmpeg is the only bundled media binary; `ffprobe` was removed
+- Output is H.264 video + AAC audio in MP4
 
 ## When to Read This
-
-### Trigger
 
 - Starting work on this project for the first time
 - Need to understand what this project is and who it's for
 - Onboarding as a new contributor or AI agent
 
-### Read With
+Read with:
 
-- `docs/architecture/structure.md` [[docs/architecture/structure]] — how the code is organized
-- `docs/reference/ui-strings.md` [[docs/reference/ui-strings]] — understanding UI strings
+- `docs/architecture/structure.md` [[docs/architecture/structure]]
+- `docs/reference/ui-strings.md` [[docs/reference/ui-strings]]
 
 ## Getting Help
 
@@ -59,20 +65,21 @@ Compress any video to approximately 8.2 MB so it can be uploaded to Discord. Dis
 |--------|------|
 | GitHub Issues | https://github.com/borncode-app/discord-video-compressor/issues |
 | FFmpeg Docs | https://ffmpeg.org/documentation.html |
-| PyInstaller Docs | https://pyinstaller.org/en/stable/ |
-| Inno Setup Docs | https://jrsoftware.org/ishelp/index.php |
+| windows-reactor Docs | https://docs.rs/windows-reactor |
+| WiX Toolset Docs | https://wixtoolset.org/docs/ |
 
 ## Resources
 
 - `README.md` [[README]] — end-user installation and usage guide
 - `LICENSE` — MIT License
-- `Requirements.txt` — no third-party runtime dependencies (Tkinter only); build/test tools live in `requirements-dev.txt`
+- `native/Cargo.toml` — workspace version and pinned dependency versions
+- `assets/brand/` — BornCompress logo, icon, banner (from the brand kit)
 
 ## Development Notes
 
 - Author: Piyabordee
 - AI-Assisted Development: 100% developed with AI assistance (Author designed logic, AI implemented code)
-- First Release: v1.0.0 (current: v1.2.0, BornCode rebrand)
+- First Release: v1.0.0 (current: v1.4.0, BornCompress rebrand + native trim + auto-update + MSI)
 
 ---
 

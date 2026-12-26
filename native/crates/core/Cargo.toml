@@ -1,0 +1,18 @@
+[package]
+name = "borncompress-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde_json = "1"
+sha2 = "0.10"
+windows-sys = { version = "=0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinHttp",
+] }
+
+[[bin]]
+name = "fake-ffmpeg"
+path = "tests/bin/fake_ffmpeg.rs"

@@ -1,8 +1,0 @@
-{"fn": "parse_ffmpeg_time", "args": ["frame=  100 fps= 25 q=28.0 size=    1024kB time=00:01:05.04 bitrate= 900.0kbits/s speed=1.1x"]}
-{"fn": "parse_ffmpeg_time", "args": ["frame=  200 fps= 25 q=28.0 size=    2048kB time=00:02:10.08 bitrate= 900.0kbits/s speed=1.1x"]}
-{"fn": "parse_ffmpeg_time", "args": ["frame=  300 fps= 25 q=28.0 size=    3072kB time=01:30.50 bitrate= 900.0kbits/s speed=1.0x"]}
-{"fn": "parse_ffmpeg_time", "args": ["frame=  400 fps= 25 q=28.0 size=    4096kB time=45.20 bitrate= 900.0kbits/s speed=1.0x"]}
-{"fn": "parse_ffmpeg_time", "args": ["frame=  500 fps= 25 q=28.0 size=    5120kB time=01:02:03.50 bitrate=900.0kbits/s speed=0.9x"]}
-{"fn": "parse_ffmpeg_time", "args": ["Stream #0:0: Video: h264, yuv420p, 1280x720, 30 fps"]}
-{"fn": "parse_ffmpeg_time", "args": ["Press [q] to stop, [?] for help"]}
-{"fn": "parse_ffmpeg_time", "args": [""]}

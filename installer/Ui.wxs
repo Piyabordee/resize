@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Installer screens. Every page is the hero artwork, one line of status and its actions. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?define W=370 ?>
+  <?define H=250 ?>
+  <?define HeroH=142 ?>
+  <?define TextX=24 ?>
+  <?define TextW=322 ?>
+  <?define TitleY=158 ?>
+  <?define BodyY=180 ?>
+  <?define ButtonY=216 ?>
+
+  <Fragment>
+    <Binary Id="Hero" SourceFile="$(var.AssetsDir)\hero.bmp" />
+
+    <CustomAction Id="LaunchApp" FileKey="fil_BornCompress_exe" ExeCommand="" Return="asyncNoWait" />
+
+    <UI Id="BornCompressUI">
+      <TextStyle Id="BC_Text" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="BC_Muted" FaceName="Segoe UI" Size="9" Red="84" Green="96" Blue="116" />
+      <TextStyle Id="BC_Title" FaceName="Segoe UI Semibold" Size="14" Red="24" Green="34" Blue="50" />
+      <Property Id="DefaultUIFont" Value="BC_Text" />
+      <UIRef Id="WixUI_Common" />
+      <UIRef Id="WixUI_ErrorProgressText" />
+      <DialogRef Id="ErrorDlg" />
+
+      <Dialog Id="InstallDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup">
+        <Control Id="Install" Type="PushButton" X="206" Y="$(var.ButtonY)" Width="70" Height="20" Default="yes" Text="Install">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}Install BornCompress" />
+        <Control Id="Body" Type="Text" X="$(var.TextX)" Y="$(var.BodyY)" Width="$(var.TextW)" Height="14" NoPrefix="yes" Text="{\BC_Muted}Version [ProductVersion]" />
+      </Dialog>
+
+      <Dialog Id="MaintenanceDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup">
+        <Control Id="Repair" Type="PushButton" X="128" Y="$(var.ButtonY)" Width="70" Height="20" Default="yes" Text="Repair">
+          <Publish Event="ReinstallMode" Value="ecmus">1</Publish>
+          <Publish Event="Reinstall" Value="ALL">1</Publish>
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Remove" Type="PushButton" X="206" Y="$(var.ButtonY)" Width="70" Height="20" Text="Uninstall">
+          <Publish Property="BC_REMOVING" Value="1">1</Publish>
+          <Publish Event="Remove" Value="ALL">1</Publish>
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}BornCompress is installed" />
+        <Control Id="Body" Type="Text" X="$(var.TextX)" Y="$(var.BodyY)" Width="$(var.TextW)" Height="14" NoPrefix="yes" Text="{\BC_Muted}Version [ProductVersion]" />
+      </Dialog>
+
+      <Dialog Id="WorkingDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup" Modeless="yes">
+        <Control Id="Cancel" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Default="yes" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="StopDlg">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Installing" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Hidden="yes" Text="{\BC_Title}Installing BornCompress">
+          <Condition Action="show">NOT BC_REMOVING</Condition>
+        </Control>
+        <Control Id="Removing" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Hidden="yes" Text="{\BC_Title}Uninstalling BornCompress">
+          <Condition Action="show">BC_REMOVING</Condition>
+        </Control>
+        <Control Id="Bar" Type="ProgressBar" X="$(var.TextX)" Y="188" Width="$(var.TextW)" Height="8" ProgressBlocks="no" Text="Progress">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="StopDlg" Width="250" Height="92" Title="BornCompress Setup" NoMinimize="yes">
+        <Control Id="No" Type="PushButton" X="164" Y="58" Width="70" Height="20" Default="yes" Cancel="yes" Text="Continue">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Yes" Type="PushButton" X="86" Y="58" Width="70" Height="20" Text="Cancel setup">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Title" Type="Text" X="16" Y="18" Width="218" Height="20" NoPrefix="yes" Text="{\BC_Title}Cancel setup?" />
+      </Dialog>
+
+      <Dialog Id="DoneDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup">
+        <Control Id="Open" Type="PushButton" X="178" Y="$(var.ButtonY)" Width="98" Height="20" Default="yes" Hidden="yes" Text="Open BornCompress">
+          <Publish Event="DoAction" Value="LaunchApp">1</Publish>
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+          <Condition Action="show">NOT BC_REMOVING</Condition>
+        </Control>
+        <Control Id="Close" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+          <Condition Action="default">BC_REMOVING</Condition>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Installed" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Hidden="yes" Text="{\BC_Title}BornCompress is ready">
+          <Condition Action="show">NOT BC_REMOVING</Condition>
+        </Control>
+        <Control Id="Removed" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Hidden="yes" Text="{\BC_Title}BornCompress was uninstalled">
+          <Condition Action="show">BC_REMOVING</Condition>
+        </Control>
+      </Dialog>
+
+      <Dialog Id="CancelledDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup">
+        <Control Id="Close" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}Setup was cancelled" />
+        <Control Id="Body" Type="Text" X="$(var.TextX)" Y="$(var.BodyY)" Width="$(var.TextW)" Height="14" NoPrefix="yes" Text="{\BC_Muted}Nothing was changed." />
+      </Dialog>
+
+      <Dialog Id="FailedDlg" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup">
+        <Control Id="Close" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Default="yes" Cancel="yes" Text="Close">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}Setup didn't finish" />
+        <Control Id="Body" Type="Text" X="$(var.TextX)" Y="$(var.BodyY)" Width="$(var.TextW)" Height="14" NoPrefix="yes" Text="{\BC_Muted}Nothing was changed. Run setup again." />
+      </Dialog>
+
+      <!-- Windows Installer opens this dialog by name when BornCompress is still running. -->
+      <Dialog Id="MsiRMFilesInUse" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup" KeepModeless="yes">
+        <Control Id="Continue" Type="PushButton" X="178" Y="$(var.ButtonY)" Width="98" Height="20" Default="yes" Text="Close and continue">
+          <Publish Event="RMShutdownAndRestart" Value="0">1</Publish>
+          <Publish Event="EndDialog" Value="Return">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}Close BornCompress to continue" />
+      </Dialog>
+
+      <!-- Fallback for the dialog above when Restart Manager is unavailable. -->
+      <Dialog Id="FilesInUse" Width="$(var.W)" Height="$(var.H)" Title="BornCompress Setup" KeepModeless="yes">
+        <Control Id="Ignore" Type="PushButton" X="128" Y="$(var.ButtonY)" Width="70" Height="20" Text="Ignore">
+          <Publish Event="EndDialog" Value="Ignore">1</Publish>
+        </Control>
+        <Control Id="Retry" Type="PushButton" X="206" Y="$(var.ButtonY)" Width="70" Height="20" Default="yes" Text="Try again">
+          <Publish Event="EndDialog" Value="Retry">1</Publish>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="284" Y="$(var.ButtonY)" Width="62" Height="20" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit">1</Publish>
+        </Control>
+        <Control Id="Hero" Type="Bitmap" X="0" Y="0" Width="$(var.W)" Height="$(var.HeroH)" TabSkip="no" Text="Hero" />
+        <Control Id="Title" Type="Text" X="$(var.TextX)" Y="$(var.TitleY)" Width="$(var.TextW)" Height="20" NoPrefix="yes" Text="{\BC_Title}Close BornCompress to continue" />
+        <Control Id="Apps" Type="ListBox" X="$(var.TextX)" Y="180" Width="$(var.TextW)" Height="30" Property="FileInUseProcess" Sunken="yes" TabSkip="yes" />
+      </Dialog>
+
+      <InstallUISequence>
+        <Show Dialog="InstallDlg" Before="WorkingDlg">NOT Installed</Show>
+        <Show Dialog="MaintenanceDlg" Before="WorkingDlg">Installed AND NOT RESUME AND NOT Preselected</Show>
+        <Show Dialog="WorkingDlg" Before="ExecuteAction">1</Show>
+        <Show Dialog="DoneDlg" OnExit="success" />
+        <Show Dialog="CancelledDlg" OnExit="cancel" />
+        <Show Dialog="FailedDlg" OnExit="error" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="DoneDlg" OnExit="success" />
+        <Show Dialog="CancelledDlg" OnExit="cancel" />
+        <Show Dialog="FailedDlg" OnExit="error" />
+      </AdminUISequence>
+    </UI>
+  </Fragment>
+</Wix>

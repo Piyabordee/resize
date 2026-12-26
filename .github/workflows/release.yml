@@ -1,0 +1,79 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check tag matches workspace version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Tag must look like vX.Y.Z" }
+          $version = $Matches[1]
+          $cargo = Get-Content native/Cargo.toml -Raw
+          $match = [regex]::Match($cargo, '(?ms)\[workspace\.package\].*?version\s*=\s*"([^"]+)"')
+          if (-not $match.Success) { throw "Workspace version missing" }
+          if ($match.Groups[1].Value -ne $version) { throw "Tag $tag does not match native/Cargo.toml version $($match.Groups[1].Value)" }
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Download FFmpeg
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ffmpeg.zip
+          Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg -Force
+          $exe = Get-ChildItem ffmpeg -Recurse -Filter ffmpeg.exe | Select-Object -First 1
+          Copy-Item $exe.FullName .\ffmpeg.exe -Force
+
+      - name: Test
+        shell: pwsh
+        run: cargo test --workspace --manifest-path native\Cargo.toml
+
+      - name: Stage app
+        shell: pwsh
+        run: .\native\package.ps1
+
+      - name: Build MSI
+        shell: pwsh
+        run: .\installer\build-msi.ps1 -SkipPackage
+
+      - name: Generate update manifest
+        shell: pwsh
+        run: |
+          $msi = (Resolve-Path "installer\out\BornCompress-Setup.msi").Path
+          $sha = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item $msi).Length
+          $tag = "${{ github.ref_name }}"
+          $url = "https://github.com/${{ github.repository }}/releases/download/$tag/BornCompress-Setup.msi"
+          $manifest = @{
+            version = $env:VERSION
+            tag = $tag
+            msi_url = $url
+            sha256 = $sha
+            size = $size
+          } | ConvertTo-Json -Compress
+          Set-Content -Path installer\out\latest.json -Value $manifest -Encoding utf8NoBOM
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "BornCompress $env:VERSION" --generate-notes
+          }
+          gh release upload $tag installer\out\BornCompress-Setup.msi installer\out\latest.json --clobber

@@ -15,7 +15,7 @@ CLI argument parsing.
 
 ## Context Snapshot
 
-- **35 tests**: 20 core unit + 8 core integration + 4 GUI unit + 3 CLI argument tests
+- **36 tests**: 21 core unit + 8 core integration + 4 GUI unit + 3 CLI argument tests
 - Core unit tests: `native/crates/core/src/lib.rs`, `native/crates/core/src/update.rs`
 - Core integration tests: `native/crates/core/tests/runner.rs` with `tests/bin/fake_ffmpeg.rs`
 - Update tests spin up a `TcpListener` on `127.0.0.1` and exercise WinHTTP check/download/SHA-256
@@ -69,7 +69,7 @@ Behaviour comes from the input file content (parallel-safe, no env vars):
 | Area | Tests |
 |------|-------|
 | Bitrate formula / ranges / formatting | `bitrate_matches_python_examples`, `bitrate_ranges_by_duration`, `formats_durations` |
-| Target / output name | `target_and_output_name` (18.2 MB target, 19.5 MiB copy limit, `_compressed_19mb.mp4`) |
+| Target / output name / settings | `target_and_output_name` (18.2 MB target, 19.5 MiB copy limit, `_compressed_19mb.mp4`), `settings_remember_output_dir_and_fallback` (saved folder, missing folder fallback, bad JSON) |
 | Progress parser (43 cases) | `parses_progress_times`, `string_cases_match_the_python_recording` |
 | Duration parsing / ffmpeg-only probe | `parses_ffmpeg_duration_lines`, `video_duration_reads_ffmpeg_output` |
 | Command builder incl. trim | `build_command_x264_structure`, `build_command_nvenc_and_fast_mode`, `build_command_rejects_too_long_video`, `build_command_accepts_custom_target_and_audio` (trim `-ss`/`-t` + clip bitrate) |
@@ -86,8 +86,9 @@ Behaviour comes from the input file content (parallel-safe, no env vars):
 Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 
 - [ ] Empty state: `Choose video` focused; Enter opens the native picker with the Video filter.
-- [ ] Right-click a video in Explorer → BornCompress opens on the Trim screen for that clip.
+- [ ] Right-click a video in Explorer → BornCompress opens on the Trim screen for that clip and the taskbar shows the BornCompress icon (not a gray placeholder).
 - [ ] Pick a file → `Video`, `Save to` (`{stem}_compressed_19mb.mp4`), `Trim` rows show; button reads `Compress to ~19MB`; tooltips show full path.
+- [ ] Save to: choose a folder once and restart the app; a new input defaults to `{stem}_compressed_19mb.mp4` in that folder (`%APPDATA%\BornCompress\settings.json`). Deleting the folder makes the next input fall back next to the source.
 - [ ] Change save location normalizes the extension to `.mp4`.
 - [ ] Drop a video on the window → selects it.
 - [ ] Trim: the video plays with sound; dragging a handle shows that frame and updates the times;
@@ -110,7 +111,7 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
 - [ ] MSI: run elevated (`msiexec /i installer\out\BornCompress-Setup.msi /passive` and accept UAC)
       installs 47 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
       shortcuts, uninstall entry, `HKLM\Software\BornCompress\InstallDir`, signer cert in
-      `LocalMachine\TrustedPeople`, sparse shell package `1.5.1.0` registered; Windows 11 main
+      `LocalMachine\TrustedPeople`, sparse shell package `1.5.2.0` registered; Windows 11 main
       right-click menu shows **Compress to ~19MB** and opens Trim. Uninstall removes folder,
       shortcuts, package, cert and registry keys.
 - [ ] Normal (non-Fast) compress on FFmpeg 9.1 succeeds; 10-bit/HDR source encodes to 8-bit H.264.

@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "borncompress-bench"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "borncompress-core",
  "serde_json",
@@ -21,14 +21,14 @@ dependencies = [
 
 [[package]]
 name = "borncompress-cli"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "borncompress-core",
 ]
 
 [[package]]
 name = "borncompress-core"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "serde_json",
  "sha2",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "borncompress-gui"
-version = "1.5.1"
+version = "1.5.2"
 dependencies = [
  "borncompress-core",
  "windows",

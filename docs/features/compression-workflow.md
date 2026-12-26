@@ -130,7 +130,7 @@ clip duration.
 
 | File | Role |
 |------|------|
-| `native/crates/core/src/lib.rs` | `TARGET_FILESIZE_MB`, `TrimRange`, bitrate, command builder, `default_output_path`, `should_copy_source`, runner, parser, `extract_frame`, cleanup |
+| `native/crates/core/src/lib.rs` | `TARGET_FILESIZE_MB`, `TrimRange`, bitrate, command builder, `default_output_path`, `load_default_output_dir` / `remember_output_dir`, `should_copy_source`, runner, parser, `extract_frame`, cleanup |
 | `native/crates/gui/src/main.rs` | Workers, compression states, dialogs |
 | `native/crates/gui/src/trim.rs` | Trim state, timeline and view |
 | `native/crates/gui/src/player.rs` | Trim video playback |

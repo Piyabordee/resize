@@ -18,6 +18,7 @@ size, quality, or prompts for both the GUI and the CLI.
   `BORNCOMPRESS_UPDATE_FEED=<release api url>` (QA override), legacy `BORNCODE_ENCODER` and
   `BORNCODE_FAST` still accepted
 - CLI flags: `--fast`, `--yes`, `--help`, `--version`
+- GUI settings: `%APPDATA%\BornCompress\settings.json` remembers the last Save-to folder (`default_output_dir`)
 
 ## When to Read This
 

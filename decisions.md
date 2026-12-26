@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: Unpackaged context-menu launch and remembered Save-to folder (1.5.2)
+
+- **Decision**: Point the sparse MSIX `<Application Executable>` at `BornCompress-cli.exe` (with `AppListEntry="none"`) instead of `BornCompress.exe`, so the context menu's `ShellExecuteW` on `BornCompress.exe` starts it unpackaged. Persist the folder of any output path chosen in the GUI's Save dialog to `%APPDATA%\BornCompress\settings.json` and use it for new inputs and later runs when the folder still exists.
+- **Why**: Launching `BornCompress.exe` through the sparse package gives it package identity, so Windows ignores the window icon (`AppWindow.SetIcon`) and draws the gray placeholder taskbar icon because the package has no app list entry/logo resolution. Unpackaged launch uses the embedded window icon (blue pyramid). Users who pick a Save-to folder expect subsequent outputs (and the Save dialog) to default there instead of next to every source file.
+- **Impact**: `default_output_path(input, output_dir)` takes an optional remembered folder; `load_default_output_dir()` / `remember_output_dir()` live in core; CLI passes `None` (still writes next to the input). Changing the package's Application Executable does not affect COM server registration; the context menu still opens the app on Trim. Version 1.5.2.
+
 ## 2026-12-27: 19MB-only target, 9MB preset removed (1.5.1)
 
 - **Decision**: Make ~19MB the only output size. `TARGET_FILESIZE_MB` is 18.2 MB, `COPY_MAX_BYTES` is 20,447,232 (19.5 MiB), outputs are `{stem}_compressed_19mb.mp4`, and the primary button, window error and context menu read ~19MB / 19 MB. Remove `TargetSize`, the GUI `Output size` radio group and the CLI `--19mb` flag; the GUI window returns to 460 × 384.

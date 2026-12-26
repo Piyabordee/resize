@@ -45,7 +45,7 @@ Releases for updates on launch.
 - Rust workspace in `native/`: `core` (library), `gui` (`BornCompress.exe`), `cli` (`BornCompress-cli.exe`), `bench` (`encode-bench.exe`)
 - English-only UI; copy is trimmed to avoid botsplaining (see [[DESIGN]])
 - Windows target (WinUI 3 + self-contained Windows App Runtime beside the exe)
-- Fix version `1.5.1` in `native/Cargo.toml`; tag `v1.5.1` triggers `.github/workflows/release.yml`
+- Fix version `1.5.2` in `native/Cargo.toml`; tag `v1.5.2` triggers `.github/workflows/release.yml`
 - FFmpeg is the only bundled media binary; `ffprobe` was removed
 - Output is H.264 video + AAC audio in MP4
 
@@ -80,7 +80,7 @@ Read with:
 
 - Author: Piyabordee
 - AI-Assisted Development: 100% developed with AI assistance (Author designed logic, AI implemented code)
-- First Release: v1.0.0 (current: v1.5.1, 19MB-only target for Discord's 20 MB free limit)
+- First Release: v1.0.0 (current: v1.5.2, 19MB-only target, remembered Save-to folder, unpackaged context-menu launches)
 
 ---
 

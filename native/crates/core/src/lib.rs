@@ -227,17 +227,66 @@ pub fn should_copy_source(input: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Default MP4 output next to the source: `{stem}_compressed_19mb.mp4`.
-pub fn default_output_path(input: &Path) -> PathBuf {
+/// Default MP4 output: `{stem}_compressed_19mb.mp4` in `output_dir` when that folder exists,
+/// otherwise next to the source. The GUI passes its remembered Save-to folder; the CLI passes `None`.
+pub fn default_output_path(input: &Path, output_dir: Option<&Path>) -> PathBuf {
     let stem = input
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_else(|| "video".to_string());
     let file_name = format!("{stem}_compressed_19mb.mp4");
+    if let Some(dir) = output_dir.filter(|dir| dir.is_dir()) {
+        return dir.join(file_name);
+    }
     match input.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.join(file_name),
         _ => PathBuf::from(file_name),
     }
+}
+
+/// Per-user GUI settings file (`%APPDATA%\BornCompress\settings.json`).
+fn settings_file() -> Option<PathBuf> {
+    let appdata = std::env::var_os("APPDATA")?;
+    if appdata.is_empty() {
+        return None;
+    }
+    Some(
+        PathBuf::from(appdata)
+            .join("BornCompress")
+            .join("settings.json"),
+    )
+}
+
+fn read_default_output_dir(settings: &Path) -> Option<PathBuf> {
+    let raw = fs::read_to_string(settings).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let dir = PathBuf::from(value.get("default_output_dir")?.as_str()?);
+    dir.is_dir().then_some(dir)
+}
+
+fn write_default_output_dir(settings: &Path, dir: &Path) -> Result<(), CoreError> {
+    if let Some(parent) = settings.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let value = serde_json::json!({ "default_output_dir": dir.to_string_lossy() });
+    fs::write(settings, value.to_string())?;
+    Ok(())
+}
+
+/// Folder last chosen in the GUI Save dialog; ignored when it no longer exists.
+pub fn load_default_output_dir() -> Option<PathBuf> {
+    settings_file().and_then(|path| read_default_output_dir(&path))
+}
+
+/// Remembers the folder of a Save-to path for later GUI runs (best effort).
+pub fn remember_output_dir(output: &Path) -> Result<(), CoreError> {
+    let Some(dir) = output.parent().filter(|dir| !dir.as_os_str().is_empty()) else {
+        return Ok(());
+    };
+    let Some(settings) = settings_file() else {
+        return Ok(());
+    };
+    write_default_output_dir(&settings, dir)
 }
 
 /// Removes an unfinished output; retries briefly because FFmpeg may still hold the handle.
@@ -1049,12 +1098,36 @@ mod tests {
         assert_eq!(TARGET_FILESIZE_MB, 18.2);
         assert_eq!(COPY_MAX_BYTES, 20_447_232);
         assert_eq!(
-            default_output_path(Path::new(r"C:\videos\clip.mp4")),
+            default_output_path(Path::new(r"C:\videos\clip.mp4"), None),
             PathBuf::from(r"C:\videos\clip_compressed_19mb.mp4")
         );
         assert_eq!(
-            default_output_path(Path::new("clip.mov")),
+            default_output_path(Path::new("clip.mov"), None),
             PathBuf::from("clip_compressed_19mb.mp4")
         );
+    }
+
+    #[test]
+    fn settings_remember_output_dir_and_fallback() {
+        let dir = temp_dir("settings");
+        let settings = dir.join("nested").join("settings.json");
+        let chosen = dir.join("exports");
+        fs::create_dir_all(&chosen).unwrap();
+        assert_eq!(read_default_output_dir(&settings), None);
+        write_default_output_dir(&settings, &chosen).unwrap();
+        assert_eq!(read_default_output_dir(&settings), Some(chosen.clone()));
+        assert_eq!(
+            default_output_path(Path::new(r"C:\videos\clip.mp4"), Some(&chosen)),
+            chosen.join("clip_compressed_19mb.mp4")
+        );
+        fs::remove_dir_all(&chosen).unwrap();
+        assert_eq!(read_default_output_dir(&settings), None);
+        assert_eq!(
+            default_output_path(Path::new(r"C:\videos\clip.mp4"), Some(&chosen)),
+            PathBuf::from(r"C:\videos\clip_compressed_19mb.mp4")
+        );
+        fs::write(&settings, b"not json").unwrap();
+        assert_eq!(read_default_output_dir(&settings), None);
+        let _ = fs::remove_dir_all(&dir);
     }
 }

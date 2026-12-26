@@ -97,7 +97,7 @@ fn run(input: &Path, fast: bool, yes: bool) -> i32 {
         println!("FFmpeg not found");
         return 1;
     };
-    let output = default_output_path(input);
+    let output = default_output_path(input, None);
     if !input.is_file() {
         println!("ERR: Input file not found: {}", input.display());
         return 2;
@@ -221,11 +221,11 @@ mod tests {
     #[test]
     fn default_output_names() {
         assert_eq!(
-            default_output_path(Path::new(r"C:\videos\clip.mp4")),
+            default_output_path(Path::new(r"C:\videos\clip.mp4"), None),
             PathBuf::from(r"C:\videos\clip_compressed_19mb.mp4")
         );
         assert_eq!(
-            default_output_path(Path::new("clip.mov")),
+            default_output_path(Path::new("clip.mov"), None),
             PathBuf::from("clip_compressed_19mb.mp4")
         );
     }

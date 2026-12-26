@@ -8,7 +8,7 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.1
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.2
 - Output files use `{name}_compressed_19mb.mp4`
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior
@@ -21,7 +21,7 @@
 | `Drop a video here` | Empty state | Drop affordance (drop works anywhere in the window) |
 | `Choose video` | Empty state button | Opens the video picker |
 | `Video` | Selected state label | Source row |
-| `Save to` | Selected state label | Output row (`{name}_compressed_19mb.mp4`) |
+| `Save to` | Selected state label | Output row (`{name}_compressed_19mb.mp4` next to the source or in the remembered Save-to folder); picking a folder remembers it |
 | `Trim` | Selected state label + button | Trim row; button opens the trim screen |
 | `Full video` | Trim row title | No trim applied |
 | `{start} to {end}` | Trim row title | e.g. `0:02.0 to 0:06.0` |

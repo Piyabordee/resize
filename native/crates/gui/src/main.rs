@@ -16,8 +16,8 @@ use borncompress_core::{
     CancelFlag, CoreError, EncodeOptions, MAX_WARN_DURATION_SECONDS, RunOutcome, TrimRange,
     UpdateInfo, build_ffmpeg_command, check_for_update, copy_or_remux, default_output_path,
     detect_h264_encoder, download_update, env_flag, extract_frame, find_ffmpeg, format_duration,
-    get_video_duration, install_update, remove_partial_output, run_ffmpeg, same_file_path,
-    should_copy_source,
+    get_video_duration, install_update, load_default_output_dir, remember_output_dir,
+    remove_partial_output, run_ffmpeg, same_file_path, should_copy_source,
 };
 use windows_pickers::{OpenFilePicker, SaveFilePicker};
 use windows_reactor::*;
@@ -226,6 +226,7 @@ struct CompressApp {
     trim_dir: Option<PathBuf>,
     trim_session: u64,
     fast_mode: bool,
+    default_output_dir: Option<PathBuf>,
     screen: Screen,
     error: Option<UiError>,
     pending: Option<Pending>,
@@ -251,6 +252,7 @@ impl Component for CompressApp {
             trim_dir: None,
             trim_session: 0,
             fast_mode: input.fast,
+            default_output_dir: load_default_output_dir(),
             screen: Screen::Idle,
             pending: None,
             cancel_flag: None,
@@ -300,7 +302,7 @@ impl Component for CompressApp {
                     .and_then(|path| path.file_name())
                     .map(|name| name.to_string_lossy().into_owned())
                     .unwrap_or_else(|| {
-                        default_output_path(Path::new("video"))
+                        default_output_path(Path::new("video"), None)
                             .to_string_lossy()
                             .into_owned()
                     });
@@ -328,7 +330,12 @@ impl Component for CompressApp {
                 }
             }
             Message::OutputPicked(Ok(Some(path))) => {
-                self.output = Some(normalize_output(path));
+                let path = normalize_output(path);
+                if let Some(parent) = path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
+                    let _ = remember_output_dir(&path);
+                    self.default_output_dir = Some(parent.to_path_buf());
+                }
+                self.output = Some(path);
                 self.error = None;
             }
             Message::OutputPicked(Ok(None)) => {}
@@ -714,7 +721,10 @@ impl CompressApp {
 
     fn set_input(&mut self, path: PathBuf) {
         self.input_size = fs::metadata(&path).ok().map(|meta| meta.len());
-        self.output = Some(default_output_path(&path));
+        self.output = Some(default_output_path(
+            &path,
+            self.default_output_dir.as_deref(),
+        ));
         self.input = Some(path);
         self.trim = None;
         self.error = None;

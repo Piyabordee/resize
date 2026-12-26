@@ -57,6 +57,8 @@ Both undo everything setup had copied.
 Drop a file on the window or click **Choose video**. The result is saved next to the original as
 `{name}_compressed_19mb.mp4` unless you change it.
 
+A folder picked through **Save to** becomes the default output folder for later runs.
+
 | Start | Video chosen |
 | :---: | :---: |
 | ![Empty window](docs/demo/app-empty.png) | ![Video chosen](docs/demo/app-selected.png) |
@@ -178,7 +180,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 ### Release
 
 1. Set the version in `native/Cargo.toml`.
-2. Push a matching tag, such as `v1.5.1`.
+2. Push a matching tag, such as `v1.5.2`.
 
 The [release workflow](.github/workflows/release.yml) tests, builds and publishes the installer with
 the `latest.json` file that the app's update check reads.

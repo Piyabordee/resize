@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicU64;
 
-use borncompress_core::TrimRange;
+use borncompress_core::{TrimRange, TrimVolume};
 use windows_reactor::*;
 
 use crate::player::Player;
@@ -16,9 +16,14 @@ const FULL_TOLERANCE: f64 = 0.05;
 const BUTTON_SIZE: f64 = 40.0;
 const BAR_PADDING: f64 = 8.0;
 const BAR_SPACING: f64 = 8.0;
+const VOLUME_WIDTH: f64 = 100.0;
 const TRACK_HEIGHT: f64 = 40.0;
 const HANDLE_WIDTH: f64 = 16.0;
 const PLAYHEAD_WIDTH: f64 = 2.0;
+
+/// Play button before the track; mute button and volume slider after it.
+const TRACK_INSET_LEFT: f64 = BAR_PADDING + BUTTON_SIZE + BAR_SPACING;
+const TRACK_INSET_RIGHT: f64 = TRACK_INSET_LEFT + VOLUME_WIDTH + BAR_SPACING;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Handle {
@@ -76,7 +81,7 @@ fn snap(time: f64, duration: f64) -> f64 {
 }
 
 fn track_width(panel_width: f64) -> f64 {
-    (panel_width - 2.0 * (BAR_PADDING + BUTTON_SIZE + BAR_SPACING)).max(3.0 * HANDLE_WIDTH)
+    (panel_width - TRACK_INSET_LEFT - TRACK_INSET_RIGHT).max(3.0 * HANDLE_WIDTH)
 }
 
 #[derive(Clone, Copy)]
@@ -96,7 +101,7 @@ pub struct TrimState {
     pub end: f64,
     pub playhead: f64,
     pub playing: bool,
-    pub muted: bool,
+    pub volume: TrimVolume,
     /// `None` when Windows can't play the file; still frames are shown instead.
     pub player: Option<Player>,
     pub frame: Option<PathBuf>,
@@ -112,7 +117,7 @@ pub struct TrimState {
 }
 
 impl TrimState {
-    pub fn new(session: u64, context: &ComponentContext<CompressApp>) -> Self {
+    pub fn new(session: u64, volume: TrimVolume, context: &ComponentContext<CompressApp>) -> Self {
         let panel = ElementRef::new();
         let send = context.forward();
         let observation = panel.observe_surface_metrics(move |event| {
@@ -141,7 +146,7 @@ impl TrimState {
             end: 0.0,
             playhead: 0.0,
             playing: false,
-            muted: false,
+            volume,
             player: None,
             frame: None,
             frame_generation: Arc::new(AtomicU64::new(0)),
@@ -322,10 +327,16 @@ impl TrimState {
         }
     }
 
-    pub fn toggle_mute(&mut self) {
-        self.muted = !self.muted;
+    pub fn set_player(&mut self, player: Option<Player>) {
+        self.player = player;
+        self.set_volume(self.volume);
+        self.attach_player();
+    }
+
+    pub fn set_volume(&mut self, volume: TrimVolume) {
+        self.volume = volume;
         if let Some(player) = &self.player {
-            player.set_muted(self.muted);
+            player.set_volume(volume);
         }
     }
 
@@ -421,24 +432,39 @@ impl TrimState {
         .grid_column(0)
         .on_click(context.callback(|()| Message::TrimPlayPause));
         let mute = icon_button(
-            if self.muted {
+            if self.volume.is_silent() {
                 Symbol::Mute
             } else {
                 Symbol::Volume
             },
-            if self.muted { "Unmute" } else { "Mute" },
+            if self.volume.is_silent() {
+                "Unmute"
+            } else {
+                "Mute"
+            },
         )
         .is_enabled(can_play)
         .grid_column(2)
         .on_click(context.callback(|()| Message::TrimMute));
+        let volume = Slider::new()
+            .automation_name("Volume")
+            .minimum(0.0)
+            .maximum(100.0)
+            .step_frequency(1.0)
+            .value(f64::from(self.volume.percent))
+            .is_enabled(can_play)
+            .grid_column(3)
+            .vertical_alignment(VerticalAlignment::Center)
+            .on_value_changed(context.callback(Message::TrimVolume));
         let bar = Grid::new()
             .columns([
                 GridLength::Pixel(BUTTON_SIZE),
                 GridLength::STAR,
                 GridLength::Pixel(BUTTON_SIZE),
+                GridLength::Pixel(VOLUME_WIDTH),
             ])
             .column_spacing(BAR_SPACING)
-            .children((play, self.track(context), mute));
+            .children((play, self.track(context), mute, volume));
         Border::new()
             .grid_row(2)
             .padding(Thickness::uniform(BAR_PADDING))
@@ -563,10 +589,14 @@ impl TrimState {
                 .text(if self.preparing { String::new() } else { text })
                 .font_size(14.0)
         };
-        let inset = BAR_PADDING + BUTTON_SIZE + BAR_SPACING;
         Grid::new()
             .grid_row(3)
-            .margin(Thickness::xy(inset, 0.0))
+            .margin(Thickness::new(
+                TRACK_INSET_LEFT,
+                0.0,
+                TRACK_INSET_RIGHT,
+                0.0,
+            ))
             .columns([GridLength::STAR, GridLength::Auto, GridLength::STAR])
             .children((
                 label(format_trim_time(self.start)),

@@ -8,7 +8,7 @@
 ## Context Snapshot
 
 - All user-facing strings are English (see `.claude/rules/ui-language.md`)
-- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.3
+- Brand name: **BornCompress**; window title: **BornCompress**; version 1.5.4
 - Output files use `{name}_compressed_19mb.mp4`
 - Copy is deliberately minimal: no helper paragraphs, no status prefixes, no success dialogs,
   no explanation of internal copy/remux behavior
@@ -49,6 +49,7 @@
 | `Cancel` | Leaves Trim without changing the selection |
 | `Reset` | Subtle button; selects the whole video again |
 | `Play` / `Pause`, `Mute` / `Unmute` | Automation names of the icon buttons |
+| `Volume` | Automation name of the volume slider |
 | `Trim start, {m:ss.t}` / `Trim end, {m:ss.t}` | Automation names of the handles |
 
 ## Confirmation Dialog

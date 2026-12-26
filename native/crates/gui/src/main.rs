@@ -14,10 +14,11 @@ use std::time::Duration;
 
 use borncompress_core::{
     CancelFlag, CoreError, EncodeOptions, MAX_WARN_DURATION_SECONDS, RunOutcome, TrimRange,
-    UpdateInfo, build_ffmpeg_command, check_for_update, copy_or_remux, default_output_path,
-    detect_h264_encoder, download_update, env_flag, extract_frame, find_ffmpeg, format_duration,
-    get_video_duration, install_update, load_default_output_dir, remember_output_dir,
-    remove_partial_output, run_ffmpeg, same_file_path, should_copy_source,
+    TrimVolume, UpdateInfo, build_ffmpeg_command, check_for_update, copy_or_remux,
+    default_output_path, detect_h264_encoder, download_update, env_flag, extract_frame,
+    find_ffmpeg, format_duration, get_video_duration, install_update, load_default_output_dir,
+    load_trim_volume, remember_output_dir, remember_trim_volume, remove_partial_output, run_ffmpeg,
+    same_file_path, should_copy_source,
 };
 use windows_pickers::{OpenFilePicker, SaveFilePicker};
 use windows_reactor::*;
@@ -37,6 +38,7 @@ const VIDEO_EXTENSIONS: [&str; 15] = [
 ];
 const PREVIEW_FILTER: &str = "scale=960:540:force_original_aspect_ratio=decrease";
 const TRIM_TICK: Duration = Duration::from_millis(33);
+const VOLUME_SAVE_DELAY: Duration = Duration::from_millis(400);
 
 // ---------------------------------------------------------------------------
 // State
@@ -188,6 +190,8 @@ enum Message {
     TrimNudge(Handle, f64),
     TrimPlayPause,
     TrimMute,
+    TrimVolume(f64),
+    SaveVolume,
     TrimTick,
     TrimReset,
     TrimPreviewReady {
@@ -227,6 +231,9 @@ struct CompressApp {
     trim_session: u64,
     fast_mode: bool,
     default_output_dir: Option<PathBuf>,
+    volume: TrimVolume,
+    /// Set while a volume change waits to be saved.
+    volume_save: Option<ComponentTimer>,
     screen: Screen,
     error: Option<UiError>,
     pending: Option<Pending>,
@@ -253,6 +260,8 @@ impl Component for CompressApp {
             trim_session: 0,
             fast_mode: input.fast,
             default_output_dir: load_default_output_dir(),
+            volume: load_trim_volume(),
+            volume_save: None,
             screen: Screen::Idle,
             pending: None,
             cancel_flag: None,
@@ -471,11 +480,14 @@ impl Component for CompressApp {
                         .then(|| context.set_timeout(TRIM_TICK, Message::TrimTick));
                 }
             }
-            Message::TrimMute => {
-                if let Screen::Trim(state) = &mut self.screen {
-                    state.toggle_mute();
+            Message::TrimMute => self.set_volume(self.volume.toggled(), context),
+            Message::TrimVolume(percent) => {
+                // The slider also reports values set by the view; those must not unmute.
+                if self.volume.with_level(percent).percent != self.volume.percent {
+                    self.set_volume(self.volume.with_level(percent), context);
                 }
             }
+            Message::SaveVolume => self.save_volume(),
             Message::TrimPreviewReady {
                 session,
                 generation,
@@ -505,8 +517,7 @@ impl Component for CompressApp {
                     state.start = start;
                     state.end = end;
                     state.playhead = start;
-                    state.player = player;
-                    state.attach_player();
+                    state.set_player(player);
                     ready = true;
                 }
                 if ready {
@@ -613,10 +624,15 @@ impl Component for CompressApp {
                 max_width: None,
                 max_height: None,
             });
+        let mut title_bar = TitleBar::new().title(APP_NAME);
         if let Some(icon) = asset_path("borncompress.ico") {
+            if let Ok(image) = Icon::image_file(&icon) {
+                title_bar = title_bar.icon(image);
+            }
             visuals = visuals.icon(icon.to_string_lossy().into_owned());
         }
         context.window_visuals(visuals);
+        context.window_title(APP_NAME);
 
         let content: View = match &self.screen {
             Screen::Idle => self.idle_view(context),
@@ -653,7 +669,10 @@ impl Component for CompressApp {
             root = root.background(ThemeBrush::CardBackground);
         }
 
-        let view = context.window_frame(APP_NAME, root);
+        let view: View = Grid::new()
+            .rows([GridLength::Auto, GridLength::STAR])
+            .children((title_bar, Border::new().grid_row(1).content(root)))
+            .into();
         if let Some(pending) = &self.pending {
             let body = TextBlock::new()
                 .text("Output may look softer.")
@@ -678,6 +697,7 @@ impl Component for CompressApp {
 
 impl Drop for CompressApp {
     fn drop(&mut self) {
+        self.save_volume();
         if let Some(flag) = &self.cancel_flag {
             flag.cancel();
         }
@@ -802,6 +822,20 @@ impl CompressApp {
         }
     }
 
+    fn set_volume(&mut self, volume: TrimVolume, context: &ComponentContext<Self>) {
+        self.volume = volume;
+        if let Screen::Trim(state) = &mut self.screen {
+            state.set_volume(volume);
+        }
+        self.volume_save = Some(context.set_timeout(VOLUME_SAVE_DELAY, Message::SaveVolume));
+    }
+
+    fn save_volume(&mut self) {
+        if self.volume_save.take().is_some() {
+            let _ = remember_trim_volume(self.volume);
+        }
+    }
+
     fn cleanup_trim_dir(&mut self) {
         if let Some(dir) = self.trim_dir.take() {
             let _ = fs::remove_dir_all(dir);
@@ -826,7 +860,7 @@ impl CompressApp {
         let _ = fs::create_dir_all(&dir);
         self.trim_dir = Some(dir.clone());
         self.error = None;
-        self.screen = Screen::Trim(Box::new(TrimState::new(session, context)));
+        self.screen = Screen::Trim(Box::new(TrimState::new(session, self.volume, context)));
         let existing = self.trim;
         let completion = context.completion();
         thread::spawn(move || {
@@ -1554,7 +1588,7 @@ fn asset_path(file: &str) -> Option<PathBuf> {
     candidates
         .into_iter()
         .find(|path| path.is_file())
-        .map(|path| fs::canonicalize(&path).unwrap_or(path))
+        .and_then(|path| std::path::absolute(path).ok())
 }
 
 fn open_with_shell(path: &Path) -> Result<(), String> {

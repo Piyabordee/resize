@@ -11,7 +11,7 @@
     <Identity
         Name="DiscordVideoCompressor.ShellExtension"
         Publisher="CN=DiscordVideoCompressor"
-        Version="1.5.3.0"
+        Version="1.5.4.0"
         ProcessorArchitecture="x64" />
 
     <Properties>
@@ -36,9 +36,8 @@
     </Capabilities>
 
     <Applications>
-        <!-- Placeholder app entry (AppListEntry="none"): keeping BornCompress.exe out of the package's
-             Application list makes the context-menu launcher start it unpackaged, so its window icon
-             (set via AppWindow.SetIcon) is the taskbar icon instead of the sparse package placeholder. -->
+        <!-- Placeholder app entry (AppListEntry="none") that hosts the context menu extension. The app
+             itself runs without package identity: see LaunchFromExplorer in CompressVideoExtension.cpp. -->
         <Application Id="CompressVideo" Executable="BornCompress-cli.exe" uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
             <uap:VisualElements
                 AppListEntry="none"

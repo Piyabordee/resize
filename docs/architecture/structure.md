@@ -37,7 +37,7 @@ Read with:
 
 ```text
 native/
-├── Cargo.toml                       # workspace version 1.5.3, release profile (thin LTO, strip)
+├── Cargo.toml                       # workspace version 1.5.4, release profile (thin LTO, strip)
 ├── package.ps1                      # cargo build --release + lean dist\
 └── crates/
     ├── core/                        # borncompress-core (library)
@@ -49,7 +49,7 @@ native/
     │   │   ├── get_video_duration (ffmpeg -i metadata, no ffprobe)
     │   │   ├── detect_h264_encoder(_with) + cache + NVENC probe
     │   │   ├── build_ffmpeg_command(..., trim) -> CommandPlan
-    │   │   ├── should_copy_source, default_output_path, load_default_output_dir / remember_output_dir, copy_or_remux, remove_partial_output
+    │   │   ├── should_copy_source, default_output_path, load_default_output_dir / remember_output_dir, TrimVolume, load_trim_volume / remember_trim_volume, copy_or_remux, remove_partial_output
     │   │   ├── CancelFlag, run_ffmpeg, extract_frame
     │   │   └── env_flag (BORNCOMPRESS_* with legacy BORNCODE_* fallback)
     │   ├── src/update.rs            # GitHub latest-release check, latest.json, WinHTTP download, SHA-256, msiexec

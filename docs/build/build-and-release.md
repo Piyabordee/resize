@@ -24,7 +24,7 @@ deliberately and rerun the UI checklist.
 cargo test --workspace --manifest-path native\Cargo.toml
 ```
 
-37 tests: 21 core unit (bitrate, target/output name, settings, trim command, duration parsing, 43 recorded
+39 tests: 23 core unit (bitrate, target/output name, settings, trim command, duration parsing, 43 recorded
 `parse_ffmpeg_time` cases, copy/cleanup, update manifest/version + local WinHTTP check/download), 8 core
 integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
 
@@ -43,7 +43,7 @@ integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
   - `ffmpeg.exe` only (no `ffprobe.exe`)
 - Excludes `*.pdb`, `*.d`, `*.rlib`, `fake-ffmpeg.exe`, `encode-bench.exe` and other `.exe` files.
 - Current output: **39 files, ~163.6 MB** (FFmpeg 9.1 is ~105.5 MiB; runtime + apps ~58 MB).
-- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.5.3.0`, read from
+- `native\crates\gui\build.rs` embeds the BornCompress icon and version (`1.5.4.0`, read from
   `CARGO_PKG_VERSION`) via `rc.exe`; warns and skips if `rc.exe` is absent.
 
 ## 3. Build the MSI (`installer\build-msi.ps1`)
@@ -52,7 +52,7 @@ integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
 .\installer\build-msi.ps1
 ```
 
-- Reads the version from `native\Cargo.toml` (`1.5.3`) or takes `-Version`.
+- Reads the version from `native\Cargo.toml` (`1.5.4`) or takes `-Version`.
 - Calls `native\package.ps1` if `dist\BornCompress.exe` is missing (`-SkipPackage` to forbid).
 - Downloads WiX Toolset 3.11 binaries to `installer\.tools\wix311` on first use (pinned SHA-256
   `2C1888D5D1DBA377FC7FA14444CF556963747FF9A0A289A3599CF09DA03B9E2E`).
@@ -96,7 +96,7 @@ integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
 - Verified (elevated `msiexec /i ... /passive`, UAC accepted):
   - installs 47 files to `C:\Program Files\BornCompress`, creates Public Desktop + All Users Start
     Menu shortcuts, trusts the package cert in `LocalMachine\TrustedPeople`, registers sparse
-    package `1.5.3.0`, and the Windows 11 right-click menu shows **Compress to ~19MB**
+    package `1.5.4.0`, and the Windows 11 right-click menu shows **Compress to ~19MB**
   - upgrading over a per-user 1.4.1 install leaves one copy, one set of shortcuts and one uninstall entry
   - uninstall removes app folder, shortcuts, package, certificate and registry keys
   - `msiexec /a` extracts the staged file list (no ffprobe, no extra executables, only `en-us` locale)
@@ -116,7 +116,7 @@ integration tests with `fake-ffmpeg`, 5 GUI unit tests, 3 CLI argument tests.
    built/signed with a fresh self-signed cert each run.
 4. Generate `installer\out\latest.json`:
    ```json
-   {"version":"1.5.3","tag":"v1.5.3","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.5.3/BornCompress-Setup.msi","sha256":"…","size":47800000}
+   {"version":"1.5.4","tag":"v1.5.4","msi_url":"https://github.com/borncode-app/discord-video-compressor/releases/download/v1.5.4/BornCompress-Setup.msi","sha256":"…","size":47800000}
    ```
 5. Create the GitHub Release if missing (`gh release create`, generated notes) and upload
    `BornCompress-Setup.msi` + `latest.json` (`gh release upload --clobber`).
@@ -130,8 +130,8 @@ Release steps for maintainers:
 
 ```powershell
 # 1. bump version in native/Cargo.toml and shell_extension/AppxManifest.xml
-git commit -am "chore: release v1.5.3"
-git tag v1.5.3
+git commit -am "chore: release v1.5.4"
+git tag v1.5.4
 git push origin main --tags
 ```
 
@@ -153,12 +153,9 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 - `FindAppExe()` reads `InstallDir` from `HKLM` then `HKCU\Software\BornCompress`, then falls back to
   `%LOCALAPPDATA%\BornCompress\BornCompress.exe` and `C:\Program Files\BornCompress\BornCompress.exe`.
   On click it runs `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
-- The package's `<Application Executable>` is `BornCompress-cli.exe` (with `AppListEntry="none"`), not
-  `BornCompress.exe`: when `ShellExecuteW` launches an exe that is not the package's declared
-  application executable, it runs unpackaged, so the window icon supplies the taskbar icon. Pointing
-  the Application entry back at `BornCompress.exe` assigns package identity and the taskbar shows a
-  gray placeholder instead.
-- `AppxManifest.xml` version is `1.5.3.0`; bump it with each release. Built artifacts
+- The extension starts the app through the desktop Explorer (`LaunchFromExplorer`), because children of
+  the packaged COM surrogate inherit its package identity and get a gray placeholder taskbar icon.
+- `AppxManifest.xml` version is `1.5.4.0`; bump it with each release. Built artifacts
   (`staging/`, `.msix`, `mapping.txt`, certs) are gitignored.
 - The installed helpers under `shell\` are `register-shell.ps1`, `unregister-shell.ps1`,
   `trust-shell.ps1`, `untrust-shell.ps1` (deferred custom actions) and `remove-per-user.ps1`.
@@ -179,10 +176,12 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ## Versioning
 
+`1.5.4` - Context-menu launches go through Explorer, so the app has no package identity and the taskbar
+shows its icon; icon in the title bar; Trim volume slider with remembered level and mute.
 `1.5.3` - Fix Done → `Show in folder`: Explorer receives `/select,"<output path>"` as a raw
 argument, so paths with spaces open the output folder with the file selected instead of Documents.
-`1.5.2` - Context-menu launches run unpackaged (sparse package Application Executable is
-`BornCompress-cli.exe`) so the taskbar shows the BornCompress icon; the GUI remembers the last
+`1.5.2` - Sparse package Application Executable is `BornCompress-cli.exe` (meant to fix the gray taskbar
+icon, which 1.5.4 does); the GUI remembers the last
 Save-to folder in `%APPDATA%\BornCompress\settings.json`.
 `1.5.1` - Remove the ~9MB preset and `Output size` selector: 19MB-only target (18.2 MB, 19.5 MiB copy
 limit, `_compressed_19mb.mp4`), context menu and installer copy read ~19MB.

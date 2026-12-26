@@ -1,7 +1,7 @@
 # Builds and signs the sparse MSIX shell extension package for the Windows 11 modern menu.
 # The package contains only the manifest and logos; it references BornCompress-cli.exe (placeholder
 # executable) and CompressVideoExtension.dll from the external install folder. Context-menu launches
-# use BornCompress.exe, which stays outside the package application list (see AppxManifest.xml).
+# start BornCompress.exe through Explorer (see LaunchFromExplorer in CompressVideoExtension.cpp).
 param(
     [string]$Version = "",
     [switch]$Install = $false,

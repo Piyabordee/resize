@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, mpsc};
 use std::time::Duration;
 
+use borncompress_core::TrimVolume;
 use windows::Foundation::{Rect, TimeSpan, TypedEventHandler};
 use windows::Graphics::DirectX::Direct3D11::IDirect3DSurface;
 use windows::Media::Core::MediaSource;
@@ -160,8 +161,9 @@ impl Player {
         let _ = self.player.Pause();
     }
 
-    pub fn set_muted(&self, muted: bool) {
-        let _ = self.player.SetIsMuted(muted);
+    pub fn set_volume(&self, volume: TrimVolume) {
+        let _ = self.player.SetVolume(f64::from(volume.percent) / 100.0);
+        let _ = self.player.SetIsMuted(volume.muted);
     }
 
     /// Seeks to `time`. While a seek is running only the latest request is kept.

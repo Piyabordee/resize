@@ -5,6 +5,12 @@
 
 ---
 
+## 2026-12-27: Launch through Explorer, title bar icon and remembered Trim volume (1.5.4)
+
+- **Decision**: The context menu extension asks the desktop's Explorer process to start `BornCompress.exe` (`IShellWindows` -> `IShellDispatch2::ShellExecute`), with `ShellExecuteW` as fallback. The title bar shows the BornCompress icon. The Trim bar has a volume slider next to Mute, and level and mute are saved in `settings.json`.
+- **Why**: 1.5.2 did not fix the gray taskbar icon. The installed 1.5.3 process still had package identity, because children of the packaged COM surrogate (`dllhost`) inherit it whatever the manifest's `Executable` says. The 1.5.2 check used a stand-in launcher instead of the registered command and missed this. Explorer has no package identity, so neither does the app it starts. `window_frame` draws a title bar without an icon, so the app now builds its own `TitleBar`. An inline slider was chosen over a flyout, which closed at times during testing and hid the control.
+- **Impact**: Settings writes now merge into the existing file. Volume only affects the preview, never the compressed file. Version 1.5.4.
+
 ## 2026-12-27: Show in folder passes a raw Explorer argument (1.5.3)
 
 - **Decision**: Build `/select,"<output path>"` and pass it through `std::os::windows::process::CommandExt::raw_arg` to `explorer.exe`.
@@ -12,6 +18,8 @@
 - **Impact**: `explorer_select_arg` is unit-tested with spaced and Thai paths; CLI and compression logic unchanged. Version 1.5.3.
 
 ## 2026-12-27: Unpackaged context-menu launch and remembered Save-to folder (1.5.2)
+
+> The launch part did not work and is superseded by 1.5.4.
 
 - **Decision**: Point the sparse MSIX `<Application Executable>` at `BornCompress-cli.exe` (with `AppListEntry="none"`) instead of `BornCompress.exe`, so the context menu's `ShellExecuteW` on `BornCompress.exe` starts it unpackaged. Persist the folder of any output path chosen in the GUI's Save dialog to `%APPDATA%\BornCompress\settings.json` and use it for new inputs and later runs when the folder still exists.
 - **Why**: Launching `BornCompress.exe` through the sparse package gives it package identity, so Windows ignores the window icon (`AppWindow.SetIcon`) and draws the gray placeholder taskbar icon because the package has no app list entry/logo resolution. Unpackaged launch uses the embedded window icon (blue pyramid). Users who pick a Save-to folder expect subsequent outputs (and the Save dialog) to default there instead of next to every source file.

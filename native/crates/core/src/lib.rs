@@ -257,20 +257,117 @@ fn settings_file() -> Option<PathBuf> {
     )
 }
 
+type Settings = serde_json::Map<String, serde_json::Value>;
+
+/// Missing or damaged settings read as empty.
+fn read_settings(settings: &Path) -> Settings {
+    fs::read_to_string(settings)
+        .ok()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+/// Changes some settings and keeps the others.
+fn update_settings(settings: &Path, edit: impl FnOnce(&mut Settings)) -> Result<(), CoreError> {
+    if let Some(parent) = settings.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut values = read_settings(settings);
+    edit(&mut values);
+    fs::write(settings, serde_json::Value::Object(values).to_string())?;
+    Ok(())
+}
+
 fn read_default_output_dir(settings: &Path) -> Option<PathBuf> {
-    let raw = fs::read_to_string(settings).ok()?;
-    let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
-    let dir = PathBuf::from(value.get("default_output_dir")?.as_str()?);
+    let values = read_settings(settings);
+    let dir = PathBuf::from(values.get("default_output_dir")?.as_str()?);
     dir.is_dir().then_some(dir)
 }
 
 fn write_default_output_dir(settings: &Path, dir: &Path) -> Result<(), CoreError> {
-    if let Some(parent) = settings.parent() {
-        fs::create_dir_all(parent)?;
+    update_settings(settings, |values| {
+        values.insert(
+            "default_output_dir".to_string(),
+            dir.to_string_lossy().into(),
+        );
+    })
+}
+
+/// Playback volume of the Trim preview. It never changes the compressed file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TrimVolume {
+    /// 0 to 100.
+    pub percent: u8,
+    pub muted: bool,
+}
+
+impl Default for TrimVolume {
+    fn default() -> Self {
+        Self {
+            percent: 100,
+            muted: false,
+        }
     }
-    let value = serde_json::json!({ "default_output_dir": dir.to_string_lossy() });
-    fs::write(settings, value.to_string())?;
-    Ok(())
+}
+
+impl TrimVolume {
+    pub fn is_silent(self) -> bool {
+        self.muted || self.percent == 0
+    }
+
+    /// Picking a level also unmutes.
+    pub fn with_level(self, percent: f64) -> Self {
+        Self {
+            percent: percent.round().clamp(0.0, 100.0) as u8,
+            muted: false,
+        }
+    }
+
+    /// Unmuting at level 0 goes to half volume so that sound comes back.
+    pub fn toggled(self) -> Self {
+        if !self.is_silent() {
+            return Self {
+                muted: true,
+                ..self
+            };
+        }
+        Self {
+            percent: if self.percent == 0 { 50 } else { self.percent },
+            muted: false,
+        }
+    }
+}
+
+fn read_trim_volume(settings: &Path) -> TrimVolume {
+    let values = read_settings(settings);
+    let default = TrimVolume::default();
+    TrimVolume {
+        percent: values
+            .get("trim_volume")
+            .and_then(serde_json::Value::as_u64)
+            .map_or(default.percent, |percent| percent.min(100) as u8),
+        muted: values
+            .get("trim_muted")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(default.muted),
+    }
+}
+
+fn write_trim_volume(settings: &Path, volume: TrimVolume) -> Result<(), CoreError> {
+    update_settings(settings, |values| {
+        values.insert("trim_volume".to_string(), volume.percent.into());
+        values.insert("trim_muted".to_string(), volume.muted.into());
+    })
+}
+
+/// Volume last used in the Trim preview.
+pub fn load_trim_volume() -> TrimVolume {
+    settings_file().map_or_else(TrimVolume::default, |path| read_trim_volume(&path))
+}
+
+/// Remembers the Trim preview volume for later GUI runs (best effort).
+pub fn remember_trim_volume(volume: TrimVolume) -> Result<(), CoreError> {
+    settings_file().map_or(Ok(()), |path| write_trim_volume(&path, volume))
 }
 
 /// Folder last chosen in the GUI Save dialog; ignored when it no longer exists.
@@ -1129,5 +1226,41 @@ mod tests {
         fs::write(&settings, b"not json").unwrap();
         assert_eq!(read_default_output_dir(&settings), None);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn settings_keep_volume_and_output_dir_together() {
+        let dir = temp_dir("settings-volume");
+        let settings = dir.join("settings.json");
+        assert_eq!(read_trim_volume(&settings), TrimVolume::default());
+        let quiet = TrimVolume {
+            percent: 35,
+            muted: true,
+        };
+        write_default_output_dir(&settings, &dir).unwrap();
+        write_trim_volume(&settings, quiet).unwrap();
+        assert_eq!(read_default_output_dir(&settings), Some(dir.clone()));
+        write_default_output_dir(&settings, &dir).unwrap();
+        assert_eq!(read_trim_volume(&settings), quiet);
+        fs::write(&settings, r#"{"trim_volume":900,"trim_muted":"yes"}"#).unwrap();
+        assert_eq!(read_trim_volume(&settings), TrimVolume::default());
+        fs::write(&settings, b"not json").unwrap();
+        write_trim_volume(&settings, quiet).unwrap();
+        assert_eq!(read_trim_volume(&settings), quiet);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn trim_volume_levels_and_mute() {
+        let volume = TrimVolume::default().with_level(40.4);
+        assert_eq!((volume.percent, volume.muted), (40, false));
+        let muted = volume.toggled();
+        assert!(muted.is_silent());
+        assert_eq!(muted.toggled(), volume);
+        assert_eq!(muted.with_level(60.0).percent, 60);
+        assert!(!muted.with_level(60.0).is_silent());
+        let zero = volume.with_level(-5.0);
+        assert!(zero.is_silent());
+        assert_eq!(zero.toggled().percent, 50);
     }
 }

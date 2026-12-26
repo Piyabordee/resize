@@ -1,6 +1,6 @@
 # BornCompress — Design System
 
-This document records the UI design of **BornCompress** (v1.5.3), a native Windows 11 WinUI 3 app.
+This document records the UI design of **BornCompress** (v1.5.4), a native Windows 11 WinUI 3 app.
 The brand kit in `assets/brand/` supplies the logo, icons and banner; this file covers how the brand
 is applied inside the app and installer.
 
@@ -78,6 +78,7 @@ The BornCompress wordmark stays inside the brand PNG/SVG assets.
 - **Window**: `460 × 384` for the main states, `800 × 640` for Trim (minimum `520 × 420`); height grows for an
   error InfoBar (+132), an update banner (+88 / +108 while downloading) and an applied trim (+20);
   resizable, minimum `380 × 300`.
+- **Title bar**: BornCompress icon and name in every state.
 - **Root**: 24 px side padding, 20 px top/bottom padding, wrapped in a vertical `ScrollViewer`
   (`Auto` scrollbar, horizontal disabled) for large text/DPI safety.
 - **Empty**: centered with 44 px top margin: `Drop a video here` (18 px semibold) and Accent
@@ -87,11 +88,11 @@ The BornCompress wordmark stays inside the brand PNG/SVG assets.
   `Compress to ~19MB`. Each row has a semibold title, secondary size/folder line, right-aligned
   `Change` / `Trim` button with distinct automation names.
 - **Trim**: command row (`Cancel` left, `Trim` centred, `Reset` Subtle + `Apply` Accent right), the
-  video letterboxed on Mica and filling the window, one bar with Play/Pause, the track and
-  Mute/Unmute, then start time, selected duration and end time. Handles (16 px) sit outside the
+  video letterboxed on Mica and filling the window, one bar with Play/Pause, the track,
+  Mute/Unmute and a 100 px volume slider, then start time, selected duration and end time. Handles (16 px) sit outside the
   selection and snap to 0.1 s; pressing the track moves the playhead inside the selection. Playback
   stops at the end handle and returns to the start handle. A `ProgressRing` covers the video while
-  it opens. Videos Windows can't play show FFmpeg still frames with Play and Mute disabled.
+  it opens. Videos Windows can't play show FFmpeg still frames with Play, Mute and volume disabled.
 - **Working**: `Compressing` (20 px semibold), output file name, percent (32 px semibold),
   `ProgressBar` (indeterminate until the first timestamp), right-aligned `Cancel` / `Cancelling…`.
 - **Done**: output file name, size (34 px semibold), `Open video` (Accent) + `Show in folder`,

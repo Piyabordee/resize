@@ -1,11 +1,16 @@
 #include <windows.h>
 #include <shobjidl.h>
+#include <shldisp.h>
+#include <shlguid.h>
+#include <shlobj.h>
+#include <exdisp.h>
 #include <shlwapi.h>
 #include <cwctype>
 #include <string>
 
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
 #pragma comment(lib, "shell32.lib")
 #pragma comment(lib, "advapi32.lib")
 
@@ -112,6 +117,59 @@ static std::wstring FindAppExe() {
     return TryAppDir(L"C:\\Program Files\\BornCompress");
 }
 
+// Asks the desktop's Explorer process to start the app. This DLL runs in a packaged COM surrogate
+// whose children inherit the package identity, and Windows then draws a gray placeholder instead of
+// the window icon in the taskbar. A process started by Explorer has no package identity.
+static HRESULT LaunchFromExplorer(const std::wstring& exe, const std::wstring& args) {
+    IShellWindows* windows = NULL;
+    HRESULT hr = CoCreateInstance(CLSID_ShellWindows, NULL, CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&windows));
+    if (FAILED(hr)) return hr;
+
+    VARIANT location, empty;
+    VariantInit(&location);
+    VariantInit(&empty);
+    location.vt = VT_I4;
+    location.lVal = CSIDL_DESKTOP;
+    long hwnd = 0;
+    IDispatch* desktop = NULL;
+    IShellBrowser* browser = NULL;
+    IShellView* view = NULL;
+    IDispatch* background = NULL;
+    IShellFolderViewDual* folderView = NULL;
+    IDispatch* application = NULL;
+    IShellDispatch2* shell = NULL;
+
+    // S_FALSE means there is no desktop window, so check the pointer too.
+    hr = windows->FindWindowSW(&location, &empty, SWC_DESKTOP, &hwnd, SWFO_NEEDDISPATCH, &desktop);
+    if (SUCCEEDED(hr) && !desktop) hr = E_FAIL;
+    if (SUCCEEDED(hr)) hr = IUnknown_QueryService(desktop, SID_STopLevelBrowser, IID_PPV_ARGS(&browser));
+    if (SUCCEEDED(hr)) hr = browser->QueryActiveShellView(&view);
+    if (SUCCEEDED(hr)) hr = view->GetItemObject(SVGIO_BACKGROUND, IID_PPV_ARGS(&background));
+    if (SUCCEEDED(hr)) hr = background->QueryInterface(IID_PPV_ARGS(&folderView));
+    if (SUCCEEDED(hr)) hr = folderView->get_Application(&application);
+    if (SUCCEEDED(hr)) hr = application->QueryInterface(IID_PPV_ARGS(&shell));
+    if (SUCCEEDED(hr)) {
+        CoAllowSetForegroundWindow(shell, NULL);
+        BSTR file = SysAllocString(exe.c_str());
+        VARIANT params, show;
+        VariantInit(&params);
+        VariantInit(&show);
+        params.vt = VT_BSTR;
+        params.bstrVal = SysAllocString(args.c_str());
+        show.vt = VT_I4;
+        show.lVal = SW_SHOWNORMAL;
+        hr = file && params.bstrVal ? shell->ShellExecute(file, params, empty, empty, show) : E_OUTOFMEMORY;
+        SysFreeString(file);
+        VariantClear(&params);
+    }
+
+    IUnknown* const held[] = { shell, application, folderView, background, view, browser, desktop, windows };
+    for (IUnknown* object : held) {
+        if (object) object->Release();
+    }
+    return hr;
+}
+
 class CompressVideoCommand : public IExplorerCommand {
     LONG m_cRef;
 public:
@@ -177,7 +235,8 @@ public:
             std::wstring exe = FindAppExe();
             if (!exe.empty()) {
                 std::wstring args = L"\"" + std::wstring(pName) + L"\"";
-                ShellExecuteW(NULL, L"open", exe.c_str(), args.c_str(), NULL, SW_SHOWNORMAL);
+                if (FAILED(LaunchFromExplorer(exe, args)))
+                    ShellExecuteW(NULL, L"open", exe.c_str(), args.c_str(), NULL, SW_SHOWNORMAL);
             }
             CoTaskMemFree(pName);
         }

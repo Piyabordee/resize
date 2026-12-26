@@ -39,7 +39,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 3. If a path argument was passed: prefill input, default output, fast mode from `--fast`/env, and open the Trim screen.
 4. Empty state: `Choose video` (native Open dialog with the video filter) or drop a file anywhere in the window.
 5. Selecting a file fills `Video`, `Save to` (`{stem}_compressed_19mb.mp4` next to the source, or in the folder last picked through Save to), `Trim` (`Full video` by default), `Fast mode`, and `Compress to ~19MB`. Picking another file clears the trim but keeps the remembered output folder.
-6. **Trim** opens the Trim screen: video playback, a track with start/end handles (0.1 s steps) and playhead, `Apply` / `Cancel` / `Reset`. Apply stores the range and returns to the selected state; the row shows e.g. `0:02.0 to 0:06.0` / `4.0 s`.
+6. **Trim** opens the Trim screen: video playback, a track with start/end handles (0.1 s steps) and playhead, mute and preview volume (remembered in `settings.json`), `Apply` / `Cancel` / `Reset`. Apply stores the range and returns to the selected state; the row shows e.g. `0:02.0 to 0:06.0` / `4.0 s`.
 7. `Compress to ~19MB` probes, builds the plan (with `-ss`/`-t` when trimmed), copies/remuxes untrimmed files up to 19.5 MiB, or starts FFmpeg.
 8. Over 5 minutes of the **selected clip**: `ContentDialog` asks first; `Cancel` returns to the form.
 9. Working: indeterminate → percentage + bar, `Cancel` / `Cancelling…`.
@@ -53,7 +53,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 
 **Triggered by:** `BornCompress-cli.exe <path> [--fast] [--yes]`.
 
-1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.5.3`.
+1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.5.4`.
 2. Find FFmpeg; missing → `FFmpeg not found`, exit 1.
 3. Default output `{stem}_compressed_19mb.mp4` next to the input.
 4. Full-length file ≤ 19.5 MiB and copy/remux succeeds → `OK (copied, no re-encode): …`, exit 0.
@@ -73,7 +73,7 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 **Modern Windows 11 menu (sparse MSIX package, installed by the MSI):**
 1. `shell_extension/build_msix.ps1` compiles the C++ `IExplorerCommand` DLL and packs/signs a sparse MSIX (manifest + logos only, ~19 KB).
 2. `AppxManifest.xml` lists only video extensions (no `*`); `GetState()` hides the command unless every selected item is a video.
-3. On click, `FindAppExe()` reads `InstallDir` from `HKLM` then `HKCU\Software\BornCompress`, falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip. The package declares `BornCompress-cli.exe` as its placeholder Application Executable (`AppListEntry="none"`), so this launch runs unpackaged and the window icon gives the correct taskbar icon.
+3. On click, `FindAppExe()` reads `InstallDir` from `HKLM` then `HKCU\Software\BornCompress`, falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it asks the desktop Explorer to run `BornCompress.exe "<file>"` (fallback: `ShellExecuteW`), which opens the Trim screen for that clip. Starting from Explorer keeps the app out of the package identity, so the taskbar shows the window icon.
 
 **Installer registration:**
 - The MSI (per-machine, UAC) installs app + `CompressVideoExtension.dll` + `shell\` to `C:\Program Files\BornCompress`.
@@ -86,7 +86,7 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 
 - Triggered once in `CompressApp::create`; never polled periodically and not run by the CLI.
 - Request: `GET https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
-  with `User-Agent: BornCompress/1.5.3`, then the release asset `latest.json`.
+  with `User-Agent: BornCompress/1.5.4`, then the release asset `latest.json`.
 - If the manifest `version` is newer than `CARGO_PKG_VERSION`: banner `Version X.Y.Z is available`
   with `Install update` and `Later`.
 - `Install update` downloads `msi_url` via WinHTTP to `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`,

@@ -23,7 +23,7 @@ in the machine `TrustedPeople` store, and registers the package for the current 
 - Sparse package (`AppxManifest.xml`, `Assets\Square*.png`, ~19 KB) is signed with a self-signed
   `CN=DiscordVideoCompressor` certificate generated at build time. The MSI trusts it in
   `LocalMachine\TrustedPeople` while installed and removes it on uninstall.
-- App lookup: `FindAppExe()` reads `HKCU\Software\BornCompress` then `HKLM\Software\BornCompress`
+- App lookup: `FindAppExe()` reads `HKLM\Software\BornCompress` then `HKCU\Software\BornCompress`
   (`InstallDir`), then falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe` and
   `C:\Program Files\BornCompress\BornCompress.exe`.
 - Runs `BornCompress.exe "<file>"`; the GUI opens on the Trim screen for that clip.
@@ -53,7 +53,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 1. `build_cpp.bat` compiles `CompressVideoExtension.dll` (`/LD /MT /O2`).
 2. Creates `DiscordVideoCompressor.pfx` / `.cer` if absent (`New-SelfSignedCertificate`, gitignored).
-3. Sets `Identity/@Version` (e.g. `1.4.2.0`) and `Identity/@Publisher` from the cert subject, stages
+3. Sets `Identity/@Version` (e.g. `1.4.3.0`) and `Identity/@Publisher` from the cert subject, stages
    only `AppxManifest.xml` + `Assets\Square150x150Logo.png` + `Assets\Square44x44Logo.png`, packs
    with `MakeAppx pack /o /nv`, signs with `SignTool sign /fd SHA256`.
 4. With `-Install`: copies the DLL to `C:\Program Files\BornCompress`, adds the `.cer` to
@@ -73,14 +73,14 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ### App Discovery (`FindAppExe`)
 
-1. `HKCU\SOFTWARE\BornCompress` → `InstallDir` (older builds)
-2. `HKLM\SOFTWARE\BornCompress` → `InstallDir` (current MSI)
+1. `HKLM\SOFTWARE\BornCompress` → `InstallDir` (current MSI)
+2. `HKCU\SOFTWARE\BornCompress` → `InstallDir` (older builds)
 3. `%LOCALAPPDATA%\BornCompress\BornCompress.exe`
 4. `C:\Program Files\BornCompress\BornCompress.exe`
 
 ### Packaging and Installation (MSIX sparse package)
 
-- `AppxManifest.xml` (video extensions, logos, display name, version `1.4.2.0`)
+- `AppxManifest.xml` (video extensions, logos, display name, version `1.4.3.0`)
 - `uap10:AllowExternalContent=true`, `Application Executable="BornCompress.exe"` with
   `uap10:RuntimeBehavior="win32App"` and `uap10:TrustLevel="mediumIL"`; no `EntryPoint`
 - Capabilities: `runFullTrust`, `unvirtualizedResources`
@@ -91,6 +91,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
     removes old HKCU menu key
   - `unregister-shell.ps1` (user): removes the package
   - `untrust-shell.ps1` (SYSTEM): `certutil -delstore TrustedPeople <thumbprint>`
+  - `remove-per-user.ps1` (user): uninstalls per-user 1.4.1 and older plus their leftover shortcuts
 - MSI sequence: `TrustShell` after `InstallFiles`; `RegisterShell` after `WriteRegistryValues`;
   uninstall: `UnregisterShell` then `UntrustShell` before `RemoveFiles`.
 - `staging/`, `.dll`, `.msix`, `mapping.txt`, `.pfx/.cer` are gitignored.
@@ -127,7 +128,7 @@ powershell -ExecutionPolicy Bypass -File shell_extension\build_msix.ps1 -Install
 
 ### Context menu not appearing
 
-1. `Get-AppxPackage DiscordVideoCompressor.ShellExtension` - is the package registered (`1.4.2.0`)?
+1. `Get-AppxPackage DiscordVideoCompressor.ShellExtension` - is the package registered (`1.4.3.0`)?
 2. `Get-ChildItem Cert:\LocalMachine\TrustedPeople | ? Subject -eq 'CN=DiscordVideoCompressor'` - is
    the signer trusted?
 3. Is `C:\Program Files\BornCompress\BornCompress.exe` present? `FindAppExe()` must resolve.

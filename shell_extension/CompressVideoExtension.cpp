@@ -79,7 +79,7 @@ static std::wstring TryAppDir(std::wstring dir) {
 
 // Returns the install directory remembered by the MSI (current- or all-users).
 static std::wstring FindRegisteredInstallDir() {
-    const HKEY roots[] = { HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE };
+    const HKEY roots[] = { HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER };
     for (HKEY root : roots) {
         HKEY hKey;
         WCHAR path[MAX_PATH] = {};

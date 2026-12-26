@@ -52,7 +52,7 @@ which prefills the file and opens the Trim screen. Auto-update runs once when th
 
 **Triggered by:** `BornCompress-cli.exe <path> [--fast] [--yes]`.
 
-1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.4.2`.
+1. `--help` prints usage (exit 1 without a path); `--version` prints `BornCompress 1.4.3`.
 2. Find FFmpeg; missing → `FFmpeg not found`, exit 1.
 3. Default output `{stem}_compressed_9mb.mp4` next to the input.
 4. Full-length file ≤ 9.5 MiB and copy/remux succeeds → `OK (copied, no re-encode): …`, exit 0.
@@ -72,7 +72,7 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 **Modern Windows 11 menu (sparse MSIX package, installed by the MSI):**
 1. `shell_extension/build_msix.ps1` compiles the C++ `IExplorerCommand` DLL and packs/signs a sparse MSIX (manifest + logos only, ~19 KB).
 2. `AppxManifest.xml` lists only video extensions (no `*`); `GetState()` hides the command unless every selected item is a video.
-3. On click, `FindAppExe()` reads `HKCU`/`HKLM\Software\BornCompress\InstallDir`, falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
+3. On click, `FindAppExe()` reads `InstallDir` from `HKLM` then `HKCU\Software\BornCompress`, falls back to `%LOCALAPPDATA%\BornCompress\BornCompress.exe`, then `C:\Program Files\BornCompress\BornCompress.exe`; it calls `ShellExecuteW` with `BornCompress.exe "<file>"`, which opens the Trim screen for that clip.
 
 **Installer registration:**
 - The MSI (per-machine, UAC) installs app + `CompressVideoExtension.dll` + `shell\` to `C:\Program Files\BornCompress`.
@@ -85,7 +85,7 @@ Trimming is **GUI-only** for now (no CLI trim flags). The CLI shows no dialogs o
 
 - Triggered once in `CompressApp::create`; never polled periodically and not run by the CLI.
 - Request: `GET https://api.github.com/repos/borncode-app/discord-video-compressor/releases/latest`
-  with `User-Agent: BornCompress/1.4.2`, then the release asset `latest.json`.
+  with `User-Agent: BornCompress/1.4.3`, then the release asset `latest.json`.
 - If the manifest `version` is newer than `CARGO_PKG_VERSION`: banner `Version X.Y.Z is available`
   with `Install update` and `Later`.
 - `Install update` downloads `msi_url` via WinHTTP to `%TEMP%\BornCompressUpdate\BornCompress-Setup.msi`,

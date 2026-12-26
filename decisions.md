@@ -11,6 +11,12 @@
 - **Why**: The old Inno Setup installer created a Desktop icon and an uninstall entry; the MSI rewrite only created the Start Menu shortcut, so upgrades had no icon on the Desktop.
 - **Impact**: `installer/BornCompress.wxs` gains a `DesktopShortcut` component; uninstall removes both shortcuts. Version bumped to 1.4.1 for the release/auto-update path.
 
+## 2026-12-27: The per-machine MSI removes per-user copies itself
+
+- **Decision**: After `InstallFinalize`, the MSI starts `remove-per-user.ps1` as the user without waiting. It uninstalls per-user products with our UpgradeCode, then deletes shortcuts that pointed at the removed copy. The context menu reads `HKLM` before `HKCU`.
+- **Why**: Windows Installer's `FindRelatedProducts` skips products in the other install context, so 1.4.1 to 1.4.2 left two copies and duplicate shortcuts. A nested uninstall cannot run inside the MSI transaction, and the shared shortcut components keep the old `.lnk` files alive.
+- **Impact**: Fixed in 1.4.3, including machines that already have both copies.
+
 ## 2026-12-27: Per-machine MSI with bundled sparse shell package
 
 - **Decision**: The MSI is per-machine (`Program Files\BornCompress`, Public Desktop, All Users Start Menu, UAC) and builds/signs/registers the sparse MSIX context-menu package itself. The signer certificate is trusted in `LocalMachine\TrustedPeople` by an elevated MSI action and removed on uninstall.

@@ -105,13 +105,15 @@ Run `dist\BornCompress.exe` after `.\native\package.ps1`:
       `Version X is available`; `Install update` downloads, verifies SHA-256, launches msiexec and
       closes; a bad checksum shows the update error InfoBar.
 - [ ] MSI: run elevated (`msiexec /i installer\out\BornCompress-Setup.msi /passive` and accept UAC)
-      installs 46 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
+      installs 47 files to `C:\Program Files\BornCompress`, Public Desktop + All Users Start Menu
       shortcuts, uninstall entry, `HKLM\Software\BornCompress\InstallDir`, signer cert in
-      `LocalMachine\TrustedPeople`, sparse shell package `1.4.2.0` registered; Windows 11 main
+      `LocalMachine\TrustedPeople`, sparse shell package `1.4.3.0` registered; Windows 11 main
       right-click menu shows **Compress to ~9MB** and opens Trim. Uninstall removes folder,
       shortcuts, package, cert and registry keys.
 - [ ] MSI with UI: install, open from the last page, repair, uninstall while the app runs, and cancel
       during copying (nothing may remain in `C:\Program Files\BornCompress`).
+- [ ] Upgrade from the published 1.4.1 (per-user) MSI: one uninstall entry, one app folder and one set of
+      shortcuts remain.
 - [ ] Auto-update on a per-machine install shows the UAC prompt, installs the new MSI, and keeps
       desktop shortcut + context menu working.
 - [ ] Sparse shell package builds and signs; registration + unregistration leave no package or

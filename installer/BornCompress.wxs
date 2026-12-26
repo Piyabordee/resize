@@ -41,6 +41,12 @@
                   ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\untrust-shell.ps1&quot;"
                   Execute="deferred" Impersonate="no" Return="ignore" />
 
+    <!-- Per-user 1.4.1 and older are invisible to MajorUpgrade here; remove them as the user once this install commits. -->
+    <CustomAction Id="RemovePerUser"
+                  Directory="INSTALLDIR"
+                  ExeCommand="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File &quot;[INSTALLDIR]shell\remove-per-user.ps1&quot;"
+                  Execute="immediate" Impersonate="yes" Return="asyncNoWait" />
+
     <Directory Id="TARGETDIR" Name="SourceDir">
       <Directory Id="ProgramFiles64Folder">
         <Directory Id="INSTALLDIR" Name="BornCompress" />
@@ -101,6 +107,7 @@
       <Custom Action="UntrustShell" After="UnregisterShell">REMOVE~="ALL"</Custom>
       <Custom Action="TrustShell" After="InstallFiles">NOT (REMOVE~="ALL")</Custom>
       <Custom Action="RegisterShell" After="WriteRegistryValues">NOT (REMOVE~="ALL")</Custom>
+      <Custom Action="RemovePerUser" After="InstallFinalize">NOT (REMOVE~="ALL")</Custom>
     </InstallExecuteSequence>
 
     <UIRef Id="BornCompressUI" />

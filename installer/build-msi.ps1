@@ -56,6 +56,7 @@ Copy-Item (Join-Path $installerDir "shell\register-shell.ps1") $shellStage -Forc
 Copy-Item (Join-Path $installerDir "shell\unregister-shell.ps1") $shellStage -Force
 Copy-Item (Join-Path $installerDir "shell\trust-shell.ps1") $shellStage -Force
 Copy-Item (Join-Path $installerDir "shell\untrust-shell.ps1") $shellStage -Force
+Copy-Item (Join-Path $installerDir "shell\remove-per-user.ps1") $shellStage -Force
 
 $candle = Join-Path $toolsDir "candle.exe"
 $light = Join-Path $toolsDir "light.exe"
@@ -97,7 +98,7 @@ $lines.Add('      <Component Id="cmp_shell_dll" Guid="*">')
 $lines.Add('        <File Id="fil_shell_dll" Source="$(var.ShellDir)\CompressVideoExtension.dll" KeyPath="yes" />')
 $lines.Add('      </Component>')
 $lines.Add('      <Directory Id="dir_shell" Name="shell">')
-foreach ($name in @("BornCompressShell.msix", "BornCompressShell.cer", "register-shell.ps1", "unregister-shell.ps1", "trust-shell.ps1", "untrust-shell.ps1")) {
+foreach ($name in @("BornCompressShell.msix", "BornCompressShell.cer", "register-shell.ps1", "unregister-shell.ps1", "trust-shell.ps1", "untrust-shell.ps1", "remove-per-user.ps1")) {
     $safe = $name -replace '[^A-Za-z0-9]', '_'
     $lines.Add("        <Component Id=`"cmp_shell_$safe`" Guid=`"*`">")
     $lines.Add("          <File Id=`"fil_shell_$safe`" Source=`"`$(var.ShellDir)\$name`" KeyPath=`"yes`" />")
